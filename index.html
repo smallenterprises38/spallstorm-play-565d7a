@@ -1,0 +1,2249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Spallstorm</title>
+<style>
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#1a120c;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#f3e3c8}
+  #cv{position:fixed;left:0;top:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+  .ui{position:fixed;z-index:5}
+  .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:64px;height:54px;padding:0 10px;border-radius:12px;border:2px solid #5a3d24;background:linear-gradient(#6b4a2c,#4a311c);color:#f6e6c8;font-weight:bold;font-size:13px;letter-spacing:.5px;box-shadow:0 3px 0 #2a1a0e, inset 0 1px 0 rgba(255,230,190,.25);text-shadow:0 1px 0 #2a1a0e;cursor:pointer}
+  .btn small{font-size:10px;font-weight:normal;opacity:.8;letter-spacing:0}
+  .btn.on{background:linear-gradient(#c8843a,#9a5a22);border-color:#f0b060}
+  .btn:active{transform:translateY(2px);box-shadow:0 1px 0 #2a1a0e}
+  .btn.fire{min-width:96px;height:70px;font-size:20px;background:linear-gradient(#c4552a,#8e3418);border-color:#e8865a}
+  .btn.fire:active,.btn.fire.held{background:linear-gradient(#e06a38,#a8401e)}
+  #top{top:calc(env(safe-area-inset-top) + 8px);left:calc(env(safe-area-inset-left) + 8px);right:calc(env(safe-area-inset-right) + 8px);display:flex;gap:8px;align-items:flex-start;pointer-events:none}
+  #top .btn{pointer-events:auto}
+  #title{font-size:20px;font-weight:bold;color:#f2c27a;text-shadow:0 2px 0 #2a1a0e, 0 0 6px rgba(0,0,0,.5);margin-right:auto;padding:6px 10px;letter-spacing:2px}
+  #bottom{bottom:calc(env(safe-area-inset-bottom) + 8px);left:calc(env(safe-area-inset-left) + 8px);right:calc(env(safe-area-inset-right) + 8px);display:flex;gap:8px;align-items:flex-end;pointer-events:none}
+  #bottom .btn{pointer-events:auto}
+  #ammo{display:flex;gap:6px;overflow-x:auto;flex:1;padding:4px 2px;pointer-events:auto;scrollbar-width:none}
+  #ammo::-webkit-scrollbar{display:none}
+  .ammo{flex:0 0 auto;min-width:76px;height:54px;border-radius:10px;border:2px solid #5a3d24;background-color:#3a2818;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;font-weight:bold;color:#f3e3c8;box-shadow:0 3px 0 #2a1a0e;padding:0 6px}
+  .ammo canvas{image-rendering:pixelated;width:48px;height:16px}
+  .ammo.sel{border-color:#f0b060;background-color:#6a4526;box-shadow:0 3px 0 #2a1a0e,0 0 0 2px rgba(240,176,96,.35)}
+  #hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 76px);background:rgba(30,18,10,.78);border:1px solid #7a5432;border-radius:10px;padding:6px 12px;font-size:13px;z-index:4;pointer-events:none;transition:opacity .4s;max-width:90vw;text-align:center}
+  #readout{position:fixed;top:calc(env(safe-area-inset-top) + 70px);left:50%;transform:translateX(-50%);z-index:4;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:4px}
+  .ro{background:rgba(28,17,10,.85);border:2px solid #7a5432;border-radius:10px;padding:4px 12px;font-size:14px;font-weight:bold;transition:opacity .5s;white-space:nowrap}
+  .ro b{font-size:16px}
+  .ro .pen{color:#ffb050}.ro .ric{color:#e8d27a}.ro .nop{color:#d98a6a}.ro .boom{color:#ff8a40}
+  #panel{position:fixed;inset:0;z-index:10;background:rgba(12,8,5,.62);display:none;align-items:center;justify-content:center}
+  #panel.show{display:flex}
+  .sheet{background:linear-gradient(#3e2a1a,#2c1d12);border:3px solid #7a5432;border-radius:16px;padding:14px;max-width:min(94vw,760px);max-height:90vh;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.6)}
+  .sheet h2{margin:0 0 8px;color:#f2c27a;letter-spacing:2px;font-size:20px;display:flex;justify-content:space-between;align-items:center}
+  .sheet h3{margin:10px 0 6px;color:#d9a86a;font-size:14px;letter-spacing:1px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+  .card{border:2px solid #5a3d24;border-radius:10px;background:#4a311c;padding:6px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:bold;min-height:76px;justify-content:center;position:relative}
+  .card canvas{image-rendering:pixelated;max-width:100%;height:48px;object-fit:contain}
+  .card small{font-weight:normal;opacity:.75;font-size:10px;text-align:center}
+  .card:active{background:#6a4526}
+  .card.locked{opacity:.85;border-style:dashed}
+  .card .lock{position:absolute;top:4px;right:6px;font-size:11px;color:#f2c27a}
+  .close{min-width:44px;height:36px;font-size:16px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  #stats{position:fixed;right:calc(env(safe-area-inset-right) + 10px);top:calc(env(safe-area-inset-top) + 70px);font-size:11px;color:#e8cfa8;background:rgba(28,17,10,.55);padding:3px 8px;border-radius:8px;z-index:3;pointer-events:none;text-align:right}
+  .note{font-size:12px;opacity:.85;margin-top:8px;line-height:1.4}
+  @media (max-height:480px){ .btn{height:46px;min-width:56px;font-size:12px} .btn.fire{height:58px} .ammo{height:46px} #title{font-size:16px} }
+  @media (max-width:560px){ #title{display:none} .btn small{display:none}
+    #top{flex-wrap:wrap;justify-content:flex-end;gap:6px}
+    #top .btn{flex:1 1 0;min-width:0;padding:0 4px;font-size:12px}
+    #bottom{flex-wrap:wrap;gap:6px}
+    #ammo{flex:1 1 100%;order:-1}
+    #bDelete{flex:1 1 0}
+    #bFire{flex:2 1 0}
+    #hint{bottom:calc(env(safe-area-inset-bottom) + 140px)}
+  }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="top" class="ui">
+  <div id="title">SPALLSTORM</div>
+  <div class="btn" id="bSpawn">SPAWN<small>cannons · rounds · targets</small></div>
+  <div class="btn" id="bSlow">SLOW-MO<small>off</small></div>
+  <div class="btn" id="bDebris">CLEAR<small>debris</small></div>
+  <div class="btn" id="bReset">RESET<small>range</small></div>
+  <div class="btn" id="bShop">SHOP<small>&amp; help</small></div>
+</div>
+<div id="readout"></div>
+<div id="stats"></div>
+<div id="bottom" class="ui">
+  <div id="ammo"></div>
+  <div class="btn" id="bDelete">DELETE<small>selected</small></div>
+  <div class="btn fire" id="bFire">FIRE<small>hold: auto</small></div>
+</div>
+<div id="hint">Tap SPAWN to place cannons and targets. Tap a cannon to select it, drag to aim, then FIRE (hold for auto-fire). Drag empty ground to pan, pinch to zoom.</div>
+<div id="panel"><div class="sheet" id="sheet"></div></div>
+<script>
+'use strict';
+/* ===================== Spallstorm v1 ===================== */
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d', {alpha:false});
+let VW = 0, VH = 0, DPR = 1;
+
+/* ---------- world ---------- */
+const GW = 1500, GH = 440;
+const GROUND_BASE = 372;
+const MM = 5;                       // millimetres of material per cell
+const N = GW*GH;
+const gmat = new Uint8Array(N);
+const gcol = new Uint32Array(N);
+const ghp  = new Float32Array(N);
+const gheat= new Uint8Array(N);
+const gburn= new Uint8Array(N);
+const gobj = new Int16Array(N);
+
+const M_EMPTY=0, M_SAND=1, M_ARMOR=2, M_MILD=3, M_GLASS=4, M_RUBBER=5, M_CONCRETE=6, M_BRICK=7,
+      M_FUEL=8, M_AMMO=9, M_WOOD=10, M_DUMMY=11, M_ERA=12, M_ENGINE=13, M_ROCK=14, M_ALU=15, M_SEAT=16;
+const MAT = [];
+function defMat(id,o){ MAT[id]=Object.assign({name:'',hp:10,res:1,flam:0,hard:1,spall:0.5,blast:1},o); }
+defMat(M_SAND,{name:'sand',hp:9,res:0.5,blast:1.4});
+defMat(M_ARMOR,{name:'armour steel',hp:70,res:3.0,hard:1.6,spall:1.0,blast:0.35});
+defMat(M_MILD,{name:'mild steel',hp:34,res:1.5,hard:1.2,spall:0.7,blast:0.8});
+defMat(M_GLASS,{name:'glass',hp:4,res:0.25,hard:0.4,spall:0.3,blast:2.2});
+defMat(M_RUBBER,{name:'rubber',hp:16,res:0.7,flam:0.5,blast:1.2});
+defMat(M_CONCRETE,{name:'concrete',hp:44,res:1.9,hard:1.1,spall:0.9,blast:0.8});
+defMat(M_BRICK,{name:'brick',hp:26,res:1.2,hard:0.9,spall:0.6,blast:1.3});
+defMat(M_FUEL,{name:'fuel',hp:8,res:0.3,flam:1,blast:1.5});
+defMat(M_AMMO,{name:'ammo',hp:10,res:0.6,flam:0.3,blast:1.5});
+defMat(M_WOOD,{name:'wood',hp:12,res:0.5,flam:0.8,blast:1.6});
+defMat(M_DUMMY,{name:'dummy',hp:9,res:0.35,flam:0.2,blast:1.8});
+defMat(M_ERA,{name:'reactive armour',hp:30,res:1.4,blast:0.9});
+defMat(M_ENGINE,{name:'engine',hp:40,res:1.8,hard:1.3,spall:0.6,blast:0.7});
+defMat(M_ROCK,{name:'rock',hp:50,res:2.2,blast:0.7});
+defMat(M_ALU,{name:'aluminium',hp:20,res:0.9,hard:0.8,spall:0.5,blast:1.1});
+defMat(M_SEAT,{name:'seat',hp:8,res:0.3,flam:0.7,blast:1.6});
+
+function packRGB(r,g,b){ return ((255<<24)|(b<<16)|(g<<8)|r)>>>0; }
+
+/* deterministic rng for terrain/art */
+let seed = 1337;
+function rnd(){ seed = (seed*1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+function rr(a,b){ return a + Math.random()*(b-a); }
+function ri(a,b){ return Math.floor(rr(a,b+1)); }
+
+/* ---------- pixel buffer painter (for sprites) ---------- */
+class PB {
+  constructor(w,h){ this.w=w; this.h=h; this.m=new Uint8Array(w*h); this.c=new Uint32Array(w*h); }
+  set(x,y,m,col){ x=Math.round(x); y=Math.round(y); if(x<0||y<0||x>=this.w||y>=this.h) return; const i=y*this.w+x; this.m[i]=m; this.c[i]=packRGB(col[0],col[1],col[2]); }
+  setRaw(x,y,m,packed){ if(x<0||y<0||x>=this.w||y>=this.h) return; const i=y*this.w+x; this.m[i]=m; this.c[i]=packed; }
+  get(x,y){ if(x<0||y<0||x>=this.w||y>=this.h) return 0; return this.m[y*this.w+x]; }
+  rect(x,y,w,h,m,col){ for(let j=y;j<y+h;j++) for(let i=x;i<x+w;i++) this.set(i,j,m,col); }
+  clearRect(x,y,w,h){ for(let j=y;j<y+h;j++) for(let i=x;i<x+w;i++){ if(i<0||j<0||i>=this.w||j>=this.h) continue; this.m[j*this.w+i]=0; } }
+  ellipse(cx,cy,rx,ry,m,col){ for(let j=Math.floor(cy-ry);j<=Math.ceil(cy+ry);j++) for(let i=Math.floor(cx-rx);i<=Math.ceil(cx+rx);i++){ const dx=(i+0.5-cx)/rx, dy=(j+0.5-cy)/ry; if(dx*dx+dy*dy<=1) this.set(i,j,m,col);} }
+  circle(cx,cy,r,m,col){ this.ellipse(cx,cy,r,r,m,col); }
+  ring(cx,cy,r0,r1,m,col){ for(let j=Math.floor(cy-r1);j<=Math.ceil(cy+r1);j++) for(let i=Math.floor(cx-r1);i<=Math.ceil(cx+r1);i++){ const d=Math.hypot(i+0.5-cx,j+0.5-cy); if(d>=r0&&d<=r1) this.set(i,j,m,col);} }
+  poly(pts,m,col){
+    let minY=1e9,maxY=-1e9; for(const p of pts){minY=Math.min(minY,p[1]);maxY=Math.max(maxY,p[1]);}
+    for(let y=Math.floor(minY);y<=Math.ceil(maxY);y++){
+      const xs=[]; const yc=y+0.5;
+      for(let k=0;k<pts.length;k++){ const a=pts[k], b=pts[(k+1)%pts.length];
+        if((a[1]<=yc&&b[1]>yc)||(b[1]<=yc&&a[1]>yc)){ xs.push(a[0]+(yc-a[1])*(b[0]-a[0])/(b[1]-a[1])); } }
+      xs.sort((a,b)=>a-b);
+      for(let k=0;k+1<xs.length;k+=2){ for(let x=Math.round(xs[k]);x<Math.round(xs[k+1]);x++) this.set(x,y,m,col); }
+    }
+  }
+  line(x0,y0,x1,y1,t,m,col){ const n=Math.ceil(Math.hypot(x1-x0,y1-y0))*2+1; for(let k=0;k<=n;k++){ const x=x0+(x1-x0)*k/n, y=y0+(y1-y0)*k/n; if(t<=1) this.set(x,y,m,col); else this.circle(x,y,t/2,m,col);} }
+  recolor(x,y,w,h,col,onlyMat){ for(let j=y;j<y+h;j++) for(let i=x;i<x+w;i++){ if(i<0||j<0||i>=this.w||j>=this.h) continue; const k=j*this.w+i; if(!this.m[k]) continue; if(onlyMat!==undefined && this.m[k]!==onlyMat) continue; this.c[k]=packRGB(col[0],col[1],col[2]); } }
+}
+
+/* top-light shading + edge outlines + noise => pixel-art look */
+function finishSprite(pb){
+  const {w,h,m} = pb; const src = m.slice();
+  const out = new Uint32Array(w*h);
+  const at=(x,y)=> (x<0||y<0||x>=w||y>=h)?0:src[y*w+x];
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+    const i=y*w+x; if(!src[i]) continue;
+    let c = pb.c[i]; let r=c&255, g=(c>>8)&255, b=(c>>16)&255;
+    const up=at(x,y-1), dn=at(x,y+1), lf=at(x-1,y), rt=at(x+1,y);
+    let f = 1.05 - (y/h)*0.14;
+    if(!up) f *= 1.30; else if(!at(x,y-2)) f*=1.1;
+    if(!lf) f *= 1.12;
+    if(!dn) f *= 0.62; else if(!at(x,y+2)) f*=0.82;
+    if(!rt) f *= 0.80;
+    const n = ((x*73856093) ^ (y*19349663)) >>> 0; const noise = ((n>>5)&7)/7 - 0.5;
+    f *= 1 + noise*0.08;
+    r=Math.min(255,r*f)|0; g=Math.min(255,g*f)|0; b=Math.min(255,b*f)|0;
+    out[i]=packRGB(r,g,b);
+  }
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+    const i=y*w+x; if(!src[i]) continue;
+    if(!at(x,y-1)||!at(x,y+1)||!at(x-1,y)||!at(x+1,y)){
+      let c=out[i]; let r=c&255,g=(c>>8)&255,b=(c>>16)&255;
+      out[i]=packRGB(r*0.42|0,g*0.42|0,b*0.42|0);
+    }
+  }
+  pb.c = out; return pb;
+}
+
+const PAL = {
+  olive:[104,108,62], oliveD:[70,74,44], tan:[178,148,96], tanD:[132,106,66],
+  german:[158,140,94], germanG:[84,94,58], germanB:[96,64,44],
+  steel:[120,122,126], track:[56,52,48], trackHi:[92,86,78], wheel:[84,86,70], rubber:[36,34,34], hub:[120,116,100],
+  red:[156,46,36], blue:[54,72,122], white:[204,200,188], yellow:[204,164,52], orange:[214,112,40],
+  glass:[86,98,104], fuel:[96,86,58], ammo:[124,102,50],
+  engine:[72,72,78], dummy:[216,152,42], dummyD:[150,100,26], seat:[82,62,48], wood:[122,88,50],
+  concrete:[142,136,124], brick:[146,72,50], mortar:[178,168,150], alu:[154,156,160], heli:[78,86,58],
+  plane:[146,148,140], planeD:[100,104,98], era:[92,96,60], black:[24,22,20], chrome:[180,180,176],
+};
+
+/* ---------- sprite builders ---------- */
+function shadeC(c,f){ return [Math.min(255,c[0]*f)|0, Math.min(255,c[1]*f)|0, Math.min(255,c[2]*f)|0]; }
+
+function drawTrack(pb, x0, x1, yTop, yBot, wheelR, nWheels){
+  const P=PAL;
+  // track band (rounded ends)
+  const r = (yBot-yTop)/2, cy=(yTop+yBot)/2;
+  pb.rect(x0+r, yTop, x1-x0-2*r, yBot-yTop, M_MILD, P.track);
+  pb.circle(x0+r, cy, r, M_MILD, P.track);
+  pb.circle(x1-r, cy, r, M_MILD, P.track);
+  // road wheels
+  const inner0 = x0 + r + 2, inner1 = x1 - r - 2;
+  const span = inner1-inner0;
+  for(let k=0;k<nWheels;k++){
+    const cx = inner0 + wheelR + (span-2*wheelR) * (nWheels===1?0.5:k/(nWheels-1));
+    pb.circle(cx, cy+1, wheelR, M_RUBBER, P.rubber);
+    pb.circle(cx, cy+1, wheelR-1.5, M_MILD, P.wheel);
+    pb.circle(cx, cy+1, wheelR*0.38, M_MILD, P.hub);
+    pb.set(cx, cy+1, M_MILD, P.black);
+  }
+  // drive sprocket / idler
+  pb.circle(x0+r, cy, r-3, M_MILD, P.wheel); pb.circle(x0+r, cy, 2, M_MILD, P.hub);
+  pb.circle(x1-r, cy, r-3, M_MILD, P.wheel); pb.circle(x1-r, cy, 2, M_MILD, P.hub);
+  // track link texture on top and bottom run
+  for(let x=x0+2;x<x1-2;x+=3){ pb.set(x, yTop+1, M_MILD, P.trackHi); pb.set(x, yBot-2, M_MILD, P.trackHi); }
+}
+
+function drawWheel(pb, cx, cy, r, rimCol){
+  pb.circle(cx, cy, r, M_RUBBER, PAL.rubber);
+  pb.circle(cx, cy, r*0.62, M_MILD, rimCol||PAL.steel);
+  pb.circle(cx, cy, r*0.25, M_MILD, PAL.hub);
+  for(let k=0;k<5;k++){ const a=k*Math.PI*2/5+0.3; pb.set(cx+Math.cos(a)*r*0.42, cy+Math.sin(a)*r*0.42, M_MILD, PAL.black); }
+  // tread
+  for(let k=0;k<12;k++){ const a=k*Math.PI/6; pb.set(cx+Math.cos(a)*(r-1), cy+Math.sin(a)*(r-1), M_RUBBER, [60,56,54]); }
+}
+
+// crash test dummy. dir = 1 facing right. seated: legs forward
+function drawDummy(pb, x, y, seated, dir){
+  const D=PAL.dummy, DD=PAL.dummyD, K=[30,26,22];
+  dir = dir||1;
+  if(!seated){
+    pb.rect(x-3, y-12, 3, 12, M_DUMMY, D);     // legs
+    pb.rect(x+1, y-12, 3, 12, M_DUMMY, D);
+    pb.rect(x-4, y-2, 4, 2, M_DUMMY, K); pb.rect(x+1, y-2, 4, 2, M_DUMMY, K); // shoes
+    pb.rect(x-4, y-24, 9, 12, M_DUMMY, D);     // torso
+    pb.rect(x-4, y-19, 9, 1, M_DUMMY, DD); pb.rect(x-4, y-15, 9, 1, M_DUMMY, DD);
+    pb.rect(x+4*dir-1, y-23, 3, 10, M_DUMMY, DD); // arm
+    pb.circle(x+0.5, y-28, 3.6, M_DUMMY, D);   // head
+    pb.rect(x+dir*1, y-29, 2, 2, M_DUMMY, K);  // sensor marks
+    pb.rect(x-2, y-26, 5, 1, M_DUMMY, DD);
+  } else {
+    pb.rect(x-3, y-16, 8, 13, M_DUMMY, D);     // torso
+    pb.rect(x-3, y-10, 8, 1, M_DUMMY, DD);
+    pb.circle(x+1, y-20, 3.6, M_DUMMY, D);
+    pb.rect(x+dir*2, y-21, 2, 2, M_DUMMY, K);
+    pb.rect(x, y-4, 10*dir - (dir<0?10:0), 3, M_DUMMY, D); // thigh
+    pb.rect(x + (dir>0?8:-10), y-4, 3, 4, M_DUMMY, DD);
+    pb.rect(x+dir*2, y-13, 8, 2, M_DUMMY, DD); // arm forward
+  }
+}
+
+function rivets(pb, x0, x1, y, step, col){ for(let x=x0;x<x1;x+=step) pb.set(x,y,pb.get(x,y)||M_ARMOR,col); }
+
+const SPRITES = {};
+const BUILDERS = {};
+
+BUILDERS.mbt = () => {
+  const w=176, h=78, pb=new PB(w,h), P=PAL, B=h-1;
+  const body=P.tan, body2=P.olive, camo=P.oliveD;
+  drawTrack(pb, 14, 160, B-24, B, 7, 7);
+  // side skirt over upper track
+  pb.poly([[10,B-25],[22,B-36],[150,B-36],[164,B-28],[164,B-22],[10,B-22]], M_ARMOR, body);
+  for(let x=30;x<150;x+=24) pb.rect(x,B-35,1,13,M_ARMOR,shadeC(body,0.7)); // skirt panel gaps
+  // reactive armour blocks on skirt
+  for(let x=34;x<146;x+=12){ pb.rect(x,B-33,9,6,M_ERA,P.era); pb.rect(x,B-33,9,1,M_ERA,shadeC(P.era,1.3)); }
+  // hull
+  pb.poly([[8,B-36],[20,B-52],[150,B-52],[166,B-44],[168,B-36]], M_ARMOR, body);
+  // glacis highlight
+  pb.line(150,B-52,166,B-44,1,M_ARMOR,shadeC(body,1.25));
+  // camo patches
+  pb.poly([[40,B-50],[62,B-51],[70,B-40],[52,B-37],[36,B-42]], M_ARMOR, body2);
+  pb.poly([[96,B-51],[118,B-50],[112,B-38],[90,B-39]], M_ARMOR, camo);
+  pb.poly([[126,B-46],[150,B-50],[158,B-40],[138,B-36]], M_ARMOR, body2);
+  // engine deck grilles at rear
+  for(let x=24;x<44;x+=3) pb.rect(x,B-50,2,5,M_ARMOR,shadeC(body,0.6));
+  // turret
+  pb.poly([[44,B-52],[52,B-68],[118,B-70],[134,B-62],[138,B-52]], M_ARMOR, body);
+  pb.poly([[60,B-66],[80,B-68],[78,B-56],[56,B-55]], M_ARMOR, body2);
+  pb.poly([[100,B-68],[118,B-68],[124,B-58],[106,B-56]], M_ARMOR, camo);
+  // turret cheek ERA
+  for(let k=0;k<3;k++) pb.rect(120+k*4,B-64+k*3,4,6,M_ERA,P.era);
+  // bustle rack
+  pb.rect(44,B-66,8,12,M_MILD,shadeC(P.steel,0.8)); for(let y=B-64;y<B-54;y+=3) pb.rect(44,y,8,1,M_MILD,P.black);
+  // commander cupola + MG
+  pb.rect(70,B-74,12,5,M_ARMOR,body); pb.rect(72,B-76,6,2,M_MILD,P.steel);
+  pb.rect(82,B-75,14,2,M_MILD,P.steel); pb.rect(94,B-76,4,3,M_MILD,P.steel);
+  // gun mantlet + barrel
+  pb.poly([[134,B-64],[142,B-63],[142,B-55],[134,B-54]], M_ARMOR, shadeC(body,0.85));
+  pb.rect(142,B-61,30,4,M_MILD,shadeC(body,0.95));
+  pb.rect(150,B-62,10,6,M_MILD,shadeC(body,0.8)); // thermal sleeve
+  pb.rect(170,B-62,5,6,M_MILD,shadeC(body,0.85)); // bore evacuator? muzzle
+  pb.rect(142,B-60,30,1,M_MILD,shadeC(body,1.25));
+  // smoke launchers
+  for(let k=0;k<4;k++) pb.rect(124+k*2,B-60+k,2,4,M_MILD,P.steel);
+  // internals (cross-section window): crew, ammo, fuel, engine
+  // crew compartment
+  pb.rect(62,B-64,40,11,M_EMPTY,[0,0,0]);
+  pb.clearRect(62,B-64,40,11);
+  drawDummy(pb, 72, B-53, true, 1);
+  drawDummy(pb, 92, B-53, true, 1);
+  // ammo rack in turret rear / hull
+  for(let x=48;x<60;x+=3){ pb.rect(x,B-62,2,9,M_AMMO,P.ammo); pb.rect(x,B-63,2,2,M_AMMO,P.steel); }
+  // driver
+  pb.clearRect(112,B-49,14,11); drawDummy(pb, 117, B-38, true, 1);
+  // fuel tank
+  pb.rect(46,B-49,14,11,M_FUEL,P.fuel); pb.rect(46,B-49,14,1,M_FUEL,shadeC(P.fuel,1.4));
+  for(let y=B-46;y<B-39;y+=3) pb.rect(47,y,12,1,M_FUEL,shadeC(P.fuel,0.7));
+  // engine
+  pb.rect(22,B-49,22,11,M_ENGINE,P.engine);
+  for(let x=24;x<42;x+=4){ pb.rect(x,B-47,3,7,M_ENGINE,shadeC(P.engine,1.35)); }
+  pb.rect(22,B-42,22,1,M_ENGINE,[150,90,50]);
+  // hull ammo
+  for(let x=100;x<110;x+=3){ pb.rect(x,B-40,2,4,M_AMMO,P.ammo); }
+  // headlights
+  pb.rect(160,B-40,3,2,M_GLASS,[220,210,170]);
+  return finishSprite(pb);
+};
+
+BUILDERS.ww2 = () => {
+  const w=150, h=72, pb=new PB(w,h), P=PAL, B=h-1;
+  const body=P.german, G=P.germanG, Br=P.germanB;
+  // interleaved wheels look
+  drawTrack(pb, 8, 132, B-24, B, 8, 8);
+  pb.poly([[6,B-24],[6,B-40],[12,B-48],[118,B-48],[132,B-40],[134,B-24]], M_ARMOR, body);
+  // camo stripes
+  pb.poly([[20,B-48],[34,B-48],[30,B-26],[14,B-26]], M_ARMOR, G);
+  pb.poly([[60,B-48],[72,B-48],[78,B-26],[64,B-26]], M_ARMOR, Br);
+  pb.poly([[96,B-48],[110,B-48],[116,B-26],[100,B-26]], M_ARMOR, G);
+  // mudguards
+  pb.rect(4,B-25,130,2,M_MILD,shadeC(body,0.8));
+  // upper hull / superstructure
+  pb.poly([[14,B-48],[18,B-56],[112,B-56],[122,B-48]], M_ARMOR, shadeC(body,1.05));
+  pb.rect(104,B-54,4,3,M_GLASS,P.glass); // visor
+  // turret
+  pb.poly([[30,B-56],[34,B-68],[92,B-68],[98,B-56]], M_ARMOR, body);
+  pb.poly([[44,B-68],[56,B-68],[54,B-57],[40,B-57]], M_ARMOR, G);
+  pb.poly([[74,B-68],[86,B-68],[90,B-57],[78,B-57]], M_ARMOR, Br);
+  pb.rect(56,B-71,12,3,M_ARMOR,shadeC(body,0.9)); // cupola
+  pb.rect(58,B-72,8,1,M_MILD,P.steel);
+  // mantlet and long 88
+  pb.rect(96,B-65,8,8,M_ARMOR,shadeC(body,0.85));
+  pb.rect(104,B-62,40,3,M_MILD,shadeC(body,0.95));
+  pb.rect(140,B-63,6,5,M_MILD,shadeC(body,0.8)); // muzzle brake
+  pb.rect(104,B-62,40,1,M_MILD,shadeC(body,1.25));
+  // spare track links on front
+  for(let x=122;x<132;x+=2) pb.rect(x,B-40,1,8,M_MILD,P.trackHi);
+  // cross insignia
+  pb.rect(24,B-44,5,5,M_ARMOR,P.black); pb.rect(25,B-43,3,3,M_ARMOR,P.white); pb.rect(26,B-44,1,5,M_ARMOR,P.black); pb.rect(24,B-42,5,1,M_ARMOR,P.black);
+  // internals
+  pb.clearRect(40,B-66,46,9); drawDummy(pb, 52, B-57, true, 1); drawDummy(pb, 72, B-57, true, 1);
+  pb.clearRect(92,B-53,16,9); drawDummy(pb, 96, B-44, true, 1);
+  for(let x=34;x<44;x+=3){ pb.rect(x,B-46,2,8,M_AMMO,P.ammo); pb.set(x,B-47,M_AMMO,P.steel); pb.set(x+1,B-47,M_AMMO,P.steel);} 
+  for(let x=110;x<118;x+=3){ pb.rect(x,B-46,2,6,M_AMMO,P.ammo); }
+  pb.rect(16,B-46,14,9,M_ENGINE,P.engine); for(let x=18;x<29;x+=3) pb.rect(x,B-44,2,5,M_ENGINE,shadeC(P.engine,1.35));
+  pb.rect(16,B-36,14,6,M_FUEL,P.fuel);
+  return finishSprite(pb);
+};
+
+BUILDERS.apc = () => {
+  const w=124, h=62, pb=new PB(w,h), P=PAL, B=h-1;
+  const body=P.olive;
+  drawTrack(pb, 6, 116, B-18, B, 6, 5);
+  pb.poly([[4,B-18],[4,B-40],[22,B-52],[108,B-52],[118,B-42],[118,B-18]], M_ARMOR, body);
+  pb.poly([[4,B-40],[22,B-52],[30,B-52],[12,B-40]], M_ARMOR, shadeC(body,1.12));
+  // trim vane
+  pb.line(6,B-42,22,B-53,1,M_MILD,shadeC(body,0.7));
+  // small turret
+  pb.poly([[56,B-52],[60,B-60],[76,B-60],[80,B-52]], M_ARMOR, shadeC(body,0.95));
+  pb.rect(78,B-58,14,2,M_MILD,P.steel);
+  pb.rect(62,B-62,6,2,M_ARMOR,body);
+  // hatches
+  pb.rect(34,B-53,10,1,M_ARMOR,shadeC(body,0.6)); pb.rect(90,B-53,10,1,M_ARMOR,shadeC(body,0.6));
+  // firing ports
+  for(let x=40;x<100;x+=14) pb.rect(x,B-40,3,2,M_ARMOR,P.black);
+  // internals: troops
+  pb.clearRect(30,B-48,70,22);
+  for(let x=36;x<96;x+=15) drawDummy(pb, x, B-27, true, 1);
+  pb.rect(30,B-27,70,1,M_MILD,shadeC(P.steel,0.6));
+  pb.rect(8,B-36,12,12,M_ENGINE,P.engine); for(let x=9;x<19;x+=3) pb.rect(x,B-34,2,8,M_ENGINE,shadeC(P.engine,1.35));
+  pb.rect(104,B-38,10,16,M_FUEL,P.fuel);
+  return finishSprite(pb);
+};
+
+function carBody(pb, pts, col){ pb.poly(pts, M_MILD, col); }
+
+BUILDERS.sedan = () => {
+  const w=96, h=40, pb=new PB(w,h), P=PAL, B=h-1;
+  const body=P.red;
+  // body
+  pb.poly([[3,B-8],[3,B-18],[10,B-22],[30,B-23],[40,B-35],[66,B-35],[76,B-23],[90,B-21],[93,B-16],[93,B-8]], M_MILD, body);
+  // windows
+  pb.poly([[33,B-24],[41,B-33],[52,B-33],[52,B-24]], M_GLASS, P.glass);
+  pb.poly([[54,B-33],[65,B-33],[73,B-24],[54,B-24]], M_GLASS, P.glass);
+  pb.line(35,B-26,42,B-32,1,M_GLASS,[130,140,142]);
+  // window trim / pillars
+  pb.rect(52,B-33,2,10,M_MILD,shadeC(body,0.8));
+  // door lines, handles
+  pb.rect(52,B-23,1,14,M_MILD,shadeC(body,0.65)); pb.rect(31,B-23,1,14,M_MILD,shadeC(body,0.65)); pb.rect(74,B-22,1,13,M_MILD,shadeC(body,0.65));
+  pb.rect(44,B-21,4,1,M_MILD,P.chrome); pb.rect(64,B-21,4,1,M_MILD,P.chrome);
+  // lights
+  pb.rect(90,B-19,3,3,M_GLASS,[230,220,170]); pb.rect(3,B-19,2,3,M_GLASS,[200,60,40]);
+  // bumpers
+  pb.rect(1,B-10,5,3,M_MILD,P.chrome); pb.rect(90,B-10,5,3,M_MILD,P.chrome);
+  // side stripe highlight
+  pb.rect(6,B-15,84,1,M_MILD,shadeC(body,1.3));
+  // interior
+  pb.clearRect(34,B-22,40,12);
+  pb.rect(36,B-12,36,2,M_MILD,shadeC(body,0.5));
+  pb.rect(38,B-17,6,6,M_SEAT,P.seat); pb.rect(37,B-20,2,8,M_SEAT,P.seat);
+  pb.rect(58,B-17,6,6,M_SEAT,P.seat); pb.rect(63,B-20,2,8,M_SEAT,P.seat);
+  drawDummy(pb, 42, B-12, true, 1); drawDummy(pb, 60, B-12, true, 1);
+  // engine
+  pb.rect(76,B-20,13,9,M_ENGINE,P.engine); for(let x=77;x<88;x+=3) pb.rect(x,B-19,2,4,M_ENGINE,shadeC(P.engine,1.4));
+  // fuel
+  pb.rect(6,B-14,12,6,M_FUEL,P.fuel);
+  // wheel arches
+  pb.circle(20,B-8,9,M_EMPTY,[0,0,0]); clearCircle(pb,20,B-8,9);
+  clearCircle(pb,76,B-8,9);
+  drawWheel(pb, 20, B-8, 7.5); drawWheel(pb, 76, B-8, 7.5);
+  return finishSprite(pb);
+};
+PB.prototype.clearCircle = null;
+function clearCircle(pb,cx,cy,r){ for(let j=Math.floor(cy-r);j<=Math.ceil(cy+r);j++) for(let i=Math.floor(cx-r);i<=Math.ceil(cx+r);i++){ if(Math.hypot(i+0.5-cx,j+0.5-cy)<=r && j<cy+r-1) { if(i>=0&&j>=0&&i<pb.w&&j<pb.h) pb.m[j*pb.w+i]=0; } } }
+
+BUILDERS.pickup = () => {
+  const w=112, h=46, pb=new PB(w,h), P=PAL, B=h-1;
+  const body=P.blue, bed=shadeC(P.blue,0.85);
+  // bed
+  pb.poly([[3,B-9],[3,B-26],[52,B-26],[52,B-9]], M_MILD, bed);
+  pb.rect(4,B-25,47,10,M_WOOD,P.wood); // cargo: wooden crates
+  for(let x=4;x<51;x+=12){ pb.rect(x,B-25,11,10,M_WOOD,P.wood); pb.rect(x,B-25,11,1,M_WOOD,shadeC(P.wood,1.3)); pb.rect(x+5,B-25,1,10,M_WOOD,shadeC(P.wood,0.7)); pb.line(x,B-24,x+10,B-16,1,M_WOOD,shadeC(P.wood,0.8)); }
+  pb.rect(3,B-26,50,2,M_MILD,shadeC(bed,1.1));
+  // cab
+  pb.poly([[50,B-9],[50,B-27],[56,B-27],[60,B-40],[84,B-40],[90,B-28],[106,B-26],[109,B-20],[109,B-9]], M_MILD, body);
+  pb.poly([[58,B-28],[62,B-38],[72,B-38],[72,B-28]], M_GLASS, P.glass);
+  pb.poly([[74,B-38],[83,B-38],[88,B-28],[74,B-28]], M_GLASS, P.glass);
+  pb.rect(72,B-38,2,10,M_MILD,shadeC(body,0.8));
+  pb.rect(73,B-27,1,17,M_MILD,shadeC(body,0.65));
+  pb.rect(106,B-23,3,3,M_GLASS,[230,220,170]);
+  pb.rect(1,B-11,4,3,M_MILD,P.chrome); pb.rect(106,B-11,5,3,M_MILD,P.chrome);
+  // interior
+  pb.clearRect(56,B-26,32,14);
+  pb.rect(58,B-14,28,2,M_MILD,shadeC(body,0.5));
+  pb.rect(60,B-20,6,6,M_SEAT,P.seat); pb.rect(59,B-25,2,10,M_SEAT,P.seat);
+  drawDummy(pb, 63, B-14, true, 1);
+  pb.rect(92,B-24,14,10,M_ENGINE,P.engine); for(let x=93;x<105;x+=3) pb.rect(x,B-23,2,5,M_ENGINE,shadeC(P.engine,1.4));
+  pb.rect(30,B-14,16,5,M_FUEL,P.fuel);
+  clearCircle(pb,24,B-9,10); clearCircle(pb,88,B-9,10);
+  drawWheel(pb, 24, B-9, 8.5); drawWheel(pb, 88, B-9, 8.5);
+  return finishSprite(pb);
+};
+
+BUILDERS.bus = () => {
+  const w=176, h=64, pb=new PB(w,h), P=PAL, B=h-1;
+  const body=P.yellow, stripe=P.orange;
+  pb.poly([[4,B-9],[4,B-54],[10,B-58],[166,B-58],[172,B-54],[172,B-9]], M_MILD, body);
+  pb.rect(4,B-26,168,4,M_MILD,stripe);
+  pb.rect(4,B-21,168,1,M_MILD,shadeC(stripe,0.7));
+  // windows
+  for(let x=12;x<150;x+=18){ pb.rect(x,B-53,15,18,M_GLASS,P.glass); pb.line(x+2,B-40,x+8,B-52,1,M_GLASS,[128,138,140]); }
+  pb.rect(152,B-53,16,24,M_GLASS,P.glass); // windshield side
+  // door
+  pb.rect(136,B-40,12,30,M_GLASS,shadeC(P.glass,0.9)); pb.rect(141,B-40,1,30,M_MILD,P.steel);
+  // roof details
+  pb.rect(30,B-60,20,2,M_MILD,shadeC(body,0.8)); pb.rect(110,B-60,20,2,M_MILD,shadeC(body,0.8));
+  pb.rect(168,B-24,4,4,M_GLASS,[230,220,170]); pb.rect(4,B-22,2,4,M_GLASS,[200,60,40]);
+  // interior
+  pb.clearRect(10,B-34,150,18);
+  pb.rect(10,B-17,150,1,M_MILD,shadeC(body,0.5));
+  for(let x=16;x<120;x+=18){ pb.rect(x,B-24,8,6,M_SEAT,P.seat); pb.rect(x,B-31,2,8,M_SEAT,P.seat); drawDummy(pb, x+3, B-18, true, 1); }
+  drawDummy(pb, 146, B-17, true, 1);
+  pb.rect(150,B-16,18,7,M_ENGINE,P.engine);
+  pb.rect(50,B-14,24,5,M_FUEL,P.fuel);
+  clearCircle(pb,32,B-9,11); clearCircle(pb,142,B-9,11);
+  drawWheel(pb, 32, B-9, 9); drawWheel(pb, 142, B-9, 9);
+  return finishSprite(pb);
+};
+
+BUILDERS.heli = () => {
+  const w=150, h=70, pb=new PB(w,h), P=PAL, B=h-1;
+  const body=P.heli;
+  // skids
+  pb.rect(30,B-2,60,2,M_MILD,P.steel); pb.rect(40,B-9,2,8,M_MILD,P.steel); pb.rect(76,B-9,2,8,M_MILD,P.steel);
+  // tail boom
+  pb.poly([[20,B-40],[70,B-44],[70,B-32],[22,B-34]], M_ALU, shadeC(body,0.95));
+  // tail fin
+  pb.poly([[8,B-30],[14,B-58],[24,B-58],[26,B-34]], M_ALU, body);
+  pb.circle(17,B-48,5,M_MILD,P.steel); pb.rect(17,B-56,1,16,M_MILD,[40,38,36]); pb.rect(9,B-48,16,1,M_MILD,[40,38,36]);
+  // fuselage
+  pb.poly([[58,B-10],[56,B-30],[62,B-46],[86,B-50],[112,B-46],[126,B-36],[128,B-22],[118,B-10]], M_ALU, body);
+  // cockpit glass
+  pb.poly([[104,B-44],[120,B-36],[124,B-26],[104,B-26]], M_GLASS, P.glass);
+  pb.line(108,B-30,114,B-41,1,M_GLASS,[130,140,142]);
+  // cabin door window
+  pb.rect(78,B-42,20,12,M_GLASS,P.glass);
+  // rotor mast + blades
+  pb.rect(84,B-56,5,7,M_MILD,P.steel);
+  pb.rect(30,B-58,116,2,M_MILD,[50,48,46]); pb.rect(146,B-58,3,2,M_MILD,P.yellow);
+  pb.rect(86,B-61,2,3,M_MILD,P.steel);
+  // engine cowling
+  pb.poly([[70,B-46],[74,B-54],[100,B-54],[102,B-48]], M_ALU, shadeC(body,0.85));
+  pb.rect(70,B-50,5,3,M_MILD,P.black);
+  // markings
+  pb.rect(64,B-28,10,3,M_ALU,P.white); pb.rect(67,B-31,4,9,M_ALU,P.white);
+  // stub wings with rocket pods
+  pb.rect(80,B-34,22,3,M_ALU,shadeC(body,0.8));
+  pb.rect(84,B-31,14,6,M_MILD,shadeC(P.olive,0.9)); for(let x=85;x<98;x+=3) pb.circle(x,B-28,1,M_MILD,P.black);
+  // interior
+  pb.clearRect(76,B-40,26,24);
+  pb.rect(78,B-24,22,2,M_ALU,shadeC(body,0.5));
+  drawDummy(pb, 84, B-18, true, 1); drawDummy(pb, 96, B-18, true, -1);
+  pb.rect(104,B-24,12,10,M_FUEL,P.fuel);
+  for(let x=64;x<74;x+=3) pb.rect(x,B-38,2,6,M_AMMO,P.ammo);
+  return finishSprite(pb);
+};
+
+BUILDERS.plane = () => {
+  const w=190, h=76, pb=new PB(w,h), P=PAL, B=h-1;
+  const body=P.plane;
+  // landing gear
+  pb.rect(52,B-12,3,10,M_MILD,P.steel); pb.rect(140,B-12,3,8,M_MILD,P.steel);
+  drawWheel(pb, 53, B-5, 5); drawWheel(pb, 141, B-4, 4);
+  // tail
+  pb.poly([[8,B-36],[18,B-72],[34,B-72],[40,B-40]], M_ALU, shadeC(body,0.92));
+  pb.poly([[16,B-66],[22,B-70],[32,B-70],[30,B-64]], M_ALU, P.red);
+  pb.poly([[2,B-44],[30,B-48],[34,B-42],[6,B-38]], M_ALU, body);
+  // fuselage
+  pb.poly([[14,B-34],[30,B-50],[150,B-52],[172,B-46],[184,B-38],[180,B-26],[160,B-18],[40,B-18],[20,B-24]], M_ALU, body);
+  // nose radome
+  pb.poly([[172,B-46],[184,B-38],[180,B-26],[170,B-22]], M_ALU, shadeC(body,0.7));
+  // canopy
+  pb.poly([[146,B-51],[156,B-58],[166,B-56],[172,B-47]], M_GLASS, P.glass);
+  // wing (near wing seen edge-on, slightly dropped)
+  pb.poly([[70,B-34],[118,B-36],[124,B-30],[66,B-28]], M_ALU, shadeC(body,0.85));
+  // drop tank / bomb
+  pb.ellipse(94,B-24,14,4,M_MILD,shadeC(P.olive,1.0)); pb.poly([[80,B-24],[76,B-26],[76,B-22]], M_MILD, P.olive);
+  // panel lines
+  for(let x=44;x<160;x+=16) pb.rect(x,B-49,1,28,M_ALU,shadeC(body,0.82));
+  pb.rect(40,B-36,130,2,M_ALU,P.red);
+  // roundel
+  pb.circle(60,B-42,5,M_ALU,P.blue); pb.circle(60,B-42,3,M_ALU,P.white); pb.circle(60,B-42,1.5,M_ALU,P.red);
+  // jet exhaust
+  pb.rect(12,B-36,6,8,M_ENGINE,P.engine);
+  // interior: pilot, fuel
+  pb.clearRect(146,B-50,24,12); drawDummy(pb, 154, B-32, true, 1);
+  pb.rect(100,B-46,40,8,M_FUEL,P.fuel);
+  pb.rect(74,B-46,22,12,M_ENGINE,P.engine); for(let x=76;x<95;x+=4) pb.rect(x,B-44,2,8,M_ENGINE,shadeC(P.engine,1.35));
+  for(let x=124;x<140;x+=3) pb.rect(x,B-32,2,6,M_AMMO,P.ammo);
+  return finishSprite(pb);
+};
+
+BUILDERS.brickwall = () => {
+  const w=64, h=92, pb=new PB(w,h), P=PAL, B=h-1;
+  pb.rect(2,B-88,60,88,M_BRICK,P.mortar);
+  for(let row=0; row<22; row++){
+    const y = B-4 - row*4;
+    const off = (row%2)? 0 : 4;
+    for(let x=-4+off; x<62; x+=9){
+      const v = 0.85 + (((x*31+row*17)%7)/7)*0.3;
+      pb.rect(Math.max(3,x), y-3, Math.min(8, 61-Math.max(3,x)), 3, M_BRICK, shadeC(P.brick, v));
+    }
+  }
+  pb.rect(0,B-91,64,3,M_CONCRETE,P.concrete); // coping
+  return finishSprite(pb);
+};
+
+BUILDERS.bunker = () => {
+  const w=120, h=64, pb=new PB(w,h), P=PAL, B=h-1;
+  pb.poly([[4,B-1],[4,B-40],[16,B-56],[104,B-56],[116,B-40],[116,B-1]], M_CONCRETE, P.concrete);
+  // formwork lines & texture
+  for(let y=B-8;y>B-54;y-=9) pb.rect(6,y,108,1,M_CONCRETE,shadeC(P.concrete,0.85));
+  for(let x=12;x<112;x+=14) for(let y=B-6;y>B-52;y-=9) pb.circle(x,y-4,0.8,M_CONCRETE,shadeC(P.concrete,0.7));
+  // embrasure
+  pb.rect(70,B-40,40,6,M_EMPTY,[0,0,0]); pb.clearRect(70,B-40,40,6);
+  pb.rect(68,B-42,44,2,M_CONCRETE,shadeC(P.concrete,0.6));
+  // door at back
+  pb.rect(10,B-24,14,23,M_MILD,P.steel); pb.rect(12,B-22,10,19,M_MILD,shadeC(P.steel,0.8)); pb.circle(20,B-12,1,M_MILD,P.black);
+  // interior room with ammo crates and dummy
+  pb.clearRect(28,B-34,40,30);
+  pb.rect(28,B-5,40,4,M_CONCRETE,shadeC(P.concrete,0.8));
+  for(let k=0;k<3;k++){ pb.rect(30+k*8,B-12,7,6,M_AMMO,P.ammo); pb.rect(30+k*8,B-12,7,1,M_AMMO,shadeC(P.ammo,1.3)); }
+  pb.rect(34,B-18,7,6,M_AMMO,P.ammo);
+  drawDummy(pb, 60, B-6, false, -1);
+  pb.rect(56,B-30,10,8,M_WOOD,P.wood);
+  // camo net on roof hint
+  for(let x=20;x<100;x+=6) pb.set(x,B-56,M_CONCRETE,shadeC(P.olive,0.9));
+  return finishSprite(pb);
+};
+
+BUILDERS.dummy = () => { const pb=new PB(16,36); drawDummy(pb, 7, 35, false, 1); return finishSprite(pb); };
+BUILDERS.barrels = () => {
+  const pb=new PB(40,30), B=29, P=PAL;
+  for(let k=0;k<2;k++){ const x=2+k*19;
+    pb.rect(x,B-24,17,24,M_MILD,k?[150,70,40]:[90,100,60]);
+    pb.rect(x,B-24,17,2,M_MILD,shadeC(k?[150,70,40]:[90,100,60],1.3));
+    pb.rect(x,B-17,17,2,M_MILD,shadeC(k?[150,70,40]:[90,100,60],0.7)); pb.rect(x,B-8,17,2,M_MILD,shadeC(k?[150,70,40]:[90,100,60],0.7));
+    pb.rect(x+2,B-22,13,20,M_FUEL,P.fuel);
+    pb.rect(x+2,B-15,2,16,M_MILD,shadeC(k?[150,70,40]:[90,100,60],1.25));
+  }
+  return finishSprite(pb);
+};
+
+
+// join disconnected pieces (wheels, skids, landing gear, loose crates) to the main body with thin struts
+
+// hollow out the solid armour interior, leaving an outer armour shell, and fill the cavity
+// with a dark interior lining so cross-sections read clearly
+const SHELL = {mbt:9, ww2:8, apc:5};
+function hollowSprite(pb, shell){
+  const {w,h,m} = pb;
+  const dist = new Int16Array(w*h).fill(-1);
+  const q = [];
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const i=y*w+x; if(!m[i]){ dist[i]=0; q.push(i);} }
+  // treat borders as outside
+  let head=0;
+  while(head<q.length){ const i=q[head++]; const x=i%w, y=(i/w)|0;
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const xx=x+dx, yy=y+dy; if(xx<0||yy<0||xx>=w||yy>=h) continue; const j=yy*w+xx; if(dist[j]<0){ dist[j]=dist[i]+1; q.push(j);} } }
+  const LINING = [58,54,46];
+  for(let i=0;i<w*h;i++){
+    if(m[i]===M_ARMOR && dist[i] > shell){ m[i]=M_MILD; pb.c[i]=packRGB(LINING[0],LINING[1],LINING[2]); }
+  }
+  // make lining weak: use M_SEAT? no - keep mild steel but mark via colour only
+  return pb;
+}
+function connectSprite(pb){
+  const {w,h,m} = pb;
+  const label = new Int32Array(w*h).fill(-1); const comps=[];
+  for(let s0=0;s0<w*h;s0++){
+    if(!m[s0] || label[s0]>=0) continue;
+    const id=comps.length; const cells=[s0]; label[s0]=id; let head=0;
+    while(head<cells.length){ const i=cells[head++]; const x=i%w, y=(i/w)|0;
+      for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const xx=x+dx, yy=y+dy; if(xx<0||yy<0||xx>=w||yy>=h) continue; const j=yy*w+xx; if(m[j]&&label[j]<0){ label[j]=id; cells.push(j);} } }
+    comps.push(cells);
+  }
+  if(comps.length<=1) return pb;
+  let main=0; comps.forEach((c,i)=>{ if(c.length>comps[main].length) main=i; });
+  const mainSet = new Set(comps[main]);
+  comps.forEach((cells,id)=>{
+    if(id===main || cells.length<3) { if(id!==main) for(const i of cells) m[i]=0; return; }
+    // find pair (cell in comp, cell in main) with minimal distance
+    let best=1e9, a=-1, b=-1;
+    for(const i of cells){ const x=i%w, y=(i/w)|0;
+      for(let dy=-14; dy<=14; dy++) for(let dx=-14; dx<=14; dx++){
+        const xx=x+dx, yy=y+dy; if(xx<0||yy<0||xx>=w||yy>=h) continue; const j=yy*w+xx;
+        if(mainSet.has(j)){ const d=dx*dx+dy*dy + (Math.abs(dx)>Math.abs(dy)? 6:0); if(d<best){ best=d; a=i; b=j; } }
+      } }
+    if(a<0) return;
+    const x0=a%w, y0=(a/w)|0, x1=b%w, y1=(b/w)|0;
+    const mm = m[b]; const col = pb.c[b];
+    const n=Math.ceil(Math.hypot(x1-x0,y1-y0))*2+1;
+    // 4-connected walk from a to b
+    let x=x0, y=y0; const put=(x,y)=>{ const j=y*w+x; if(!m[j]){ m[j]= m[a]===M_RUBBER ? M_MILD : m[a]; pb.c[j]=col; } };
+    while(x!==x1 || y!==y1){ if(y!==y1 && (x===x1 || Math.abs(y1-y)>=Math.abs(x1-x))) y += Math.sign(y1-y); else x += Math.sign(x1-x); put(x,y); }
+    for(const i of cells) mainSet.add(i);
+  });
+  return pb;
+}
+const TARGETS = [
+  {id:'mbt', name:'Modern MBT', sub:'composite armour'},
+  {id:'ww2', name:'WW2 Tank', sub:'Tiger-style'},
+  {id:'apc', name:'APC', sub:'troops inside'},
+  {id:'sedan', name:'Sedan', sub:'light vehicle'},
+  {id:'pickup', name:'Pickup', sub:'cargo crates'},
+  {id:'bus', name:'Bus', sub:'passengers'},
+  {id:'heli', name:'Helicopter', sub:'parked'},
+  {id:'plane', name:'Jet Plane', sub:'parked'},
+  {id:'brickwall', name:'Brick Wall', sub:'masonry'},
+  {id:'bunker', name:'Bunker', sub:'concrete'},
+  {id:'dummy', name:'Crash Dummy', sub:'standing'},
+  {id:'barrels', name:'Fuel Drums', sub:'flammable'},
+];
+function getSprite(id){ if(!SPRITES[id]) SPRITES[id]=connectSprite(BUILDERS[id]()); if(SHELL[id]) hollowSprite(SPRITES[id], SHELL[id]); return SPRITES[id]; }
+
+/* ---------- terrain ---------- */
+const groundY = new Int16Array(GW);
+function buildTerrain(){
+  seed = 4242;
+  for(let x=0;x<GW;x++){
+    const y = GROUND_BASE + Math.round(Math.sin(x*0.011)*2.2 + Math.sin(x*0.037+1.3)*1.2 + Math.sin(x*0.09)*0.6);
+    groundY[x]=y;
+  }
+  for(let x=0;x<GW;x++){
+    for(let y=groundY[x]; y<GH; y++){
+      const i=y*GW+x, d=y-groundY[x];
+      gmat[i]= d>46 ? M_ROCK : M_SAND;
+      let c;
+      if(d===0) c=[214,178,120];
+      else if(d<3) c=[196,158,104];
+      else if(d<46){ const band = Math.sin(y*0.35 + Math.sin(x*0.02)*2)*0.5+0.5; c=[176-band*18 - d*0.5, 138-band*16 - d*0.4, 90-band*12 - d*0.3]; }
+      else { c=[110,92,76]; if(((x*7+y*13)%11)===0) c=[96,80,66]; }
+      const n=((x*374761393 + y*668265263)>>>0); const nz=((n>>8)&15)/15-0.5;
+      c=[c[0]*(1+nz*0.12), c[1]*(1+nz*0.12), c[2]*(1+nz*0.12)];
+      if(d>3 && d<46 && ((n>>3)&63)===0) c=[120,100,78]; // pebbles
+      gcol[i]=packRGB(c[0]|0,c[1]|0,c[2]|0);
+      ghp[i]=MAT[gmat[i]].hp;
+    }
+  }
+  terrainDirtyAll = true;
+}
+
+/* ---------- world render buffer ---------- */
+const wcv = document.createElement('canvas'); wcv.width=GW; wcv.height=GH;
+const wctx = wcv.getContext('2d');
+const wimg = wctx.createImageData(GW,GH);
+const wpx = new Uint32Array(wimg.data.buffer);
+let terrainDirtyAll = true;
+let dirty = null; // {x0,y0,x1,y1}
+function markDirty(x0,y0,x1,y1){
+  x0=Math.max(0,x0|0); y0=Math.max(0,y0|0); x1=Math.min(GW-1,x1|0); y1=Math.min(GH-1,y1|0);
+  if(!dirty) dirty={x0,y0,x1,y1}; else { dirty.x0=Math.min(dirty.x0,x0); dirty.y0=Math.min(dirty.y0,y0); dirty.x1=Math.max(dirty.x1,x1); dirty.y1=Math.max(dirty.y1,y1); }
+}
+const hotList = new Set();
+const burnList = new Set();
+
+function cellPixel(i){
+  const m = gmat[i];
+  if(m===M_EMPTY) return 0;
+  let c = gcol[i];
+  let r=c&255, g=(c>>8)&255, b=(c>>16)&255;
+  const h = gheat[i];
+  if(h>0 && m!==M_SAND && m!==M_ROCK && m!==M_WOOD && m!==M_DUMMY && m!==M_RUBBER && m!==M_SEAT){
+    // cooling hot metal: deep red -> orange -> yellow-white, never full-screen
+    const t = h/255;
+    const hr = 120 + 135*t, hg = 20 + 170*t*t, hb = 10 + 90*t*t*t;
+    const k = Math.min(1, t*1.6);
+    r = r*(1-k) + hr*k; g = g*(1-k) + hg*k; b = b*(1-k) + hb*k;
+  }
+  if(gburn[i]>0){ const f=0.6+0.4*Math.random(); r=r*0.5+40*f; g=g*0.4+20*f; b=b*0.4; }
+  // scorch: damaged cells darken
+  const mh = MAT[m].hp;
+  if(ghp[i] < mh*0.6 && m!==M_SAND){ const dmg = 1 - ghp[i]/(mh*0.6); const k=dmg*0.45; r*=1-k; g*=1-k; b*=1-k; }
+  return ((255<<24)|((b|0)<<16)|((g|0)<<8)|(r|0))>>>0;
+}
+function redrawWorld(){
+  if(terrainDirtyAll){ dirty={x0:0,y0:0,x1:GW-1,y1:GH-1}; terrainDirtyAll=false; }
+  if(!dirty) return;
+  const {x0,y0,x1,y1}=dirty;
+  for(let y=y0;y<=y1;y++){ const row=y*GW; for(let x=x0;x<=x1;x++){ wpx[row+x]=cellPixel(row+x); } }
+  wctx.putImageData(wimg, 0, 0, x0, y0, x1-x0+1, y1-y0+1);
+  dirty=null;
+}
+
+/* ---------- objects ---------- */
+let objects = []; let nextObjId = 1;
+function groundAt(x){ x=Math.max(0,Math.min(GW-1,x|0)); return groundY[x]; }
+function surfaceAt(x){ // topmost solid cell from top (for debris resting)
+  x=Math.max(0,Math.min(GW-1,x|0));
+  for(let y=0;y<GH;y++) if(gmat[y*GW+x]!==M_EMPTY) return y;
+  return GH;
+}
+
+function spawnTarget(type, cx, opt={}){
+  const sp = getSprite(type);
+  let x0 = Math.round(cx - sp.w/2), y0 = 0;
+  x0 = Math.max(2, Math.min(GW-sp.w-2, x0));
+  // sit on the highest ground under footprint
+  let gy = GH; for(let x=x0; x<x0+sp.w; x++) gy = Math.min(gy, groundY[x]);
+  let lowest = 0; for(let y=0;y<sp.h;y++) for(let x=0;x<sp.w;x++){ if(sp.m[y*sp.w+x]) lowest = Math.max(lowest, y); }
+  // ground under the lowest pixels
+  let gy2 = GH; for(let x=0;x<sp.w;x++) for(let y=0;y<sp.h;y++){ if(y===lowest && sp.m[y*sp.w+x]){ const wx=x0+x; if(wx>=0&&wx<GW) gy2 = Math.min(gy2, groundY[wx]); } }
+  if(gy2===GH) gy2 = gy;
+  y0 = gy2 - lowest;
+  if(opt.y!==undefined) y0 = Math.round(opt.y);
+  const id = nextObjId++;
+  const flip = !!opt.flip;
+  // clear area? Overwrite whatever is there except terrain? We'll just stamp; overlapping objects merge visually, fine.
+  for(let y=0;y<sp.h;y++) for(let x=0;x<sp.w;x++){
+    const s = y*sp.w + (flip ? sp.w-1-x : x);
+    const m = sp.m[s]; if(!m) continue;
+    const wx = x0+x, wy=y0+y; if(wx<0||wy<0||wx>=GW||wy>=GH) continue;
+    const i = wy*GW+wx;
+    gmat[i]=m; gcol[i]=sp.c[s]; ghp[i]=MAT[m].hp; gheat[i]=0; gburn[i]=0; gobj[i]=id;
+  }
+  const obj = {id, type, x0, y0, w:sp.w, h:sp.h, cells:0, alive:true, burning:0};
+  for(let y=0;y<sp.h;y++) for(let x=0;x<sp.w;x++){ if(sp.m[y*sp.w+x]) obj.cells++; }
+  objects.push(obj);
+  markDirty(x0-1,y0-1,x0+sp.w+1,y0+sp.h+1);
+  return obj;
+}
+
+/* ---------- particles ---------- */
+const MAXP = 1400;
+const parts = [];
+const PK_DEBRIS=0, PK_SMOKE=1, PK_FIRE=2, PK_SPARK=3, PK_DUST=4, PK_TRACER=5, PK_EMBER=6;
+function addP(o){
+  if(parts.length>=MAXP){
+    // recycle: drop oldest smoke/dust first
+    let k = parts.findIndex(p=>p.k===PK_SMOKE||p.k===PK_DUST);
+    if(k<0) k=0;
+    parts.splice(k,1);
+  }
+  parts.push(o);
+}
+function debris(x,y,col,vx,vy,life,size){
+  addP({k:PK_DEBRIS,x,y,vx,vy,life:life||rr(4,9),max:9,col,size:size||1,rot:0,settled:false});
+}
+function smoke(x,y,vx,vy,size,life,dark){
+  addP({k:PK_SMOKE,x,y,vx,vy,life:life||rr(1.5,3),max:life||3,size:size||rr(3,6),dark:dark||0});
+}
+function fireP(x,y,vx,vy,size,life){
+  addP({k:PK_FIRE,x,y,vx,vy,life:life||rr(0.35,0.7),max:0.7,size:size||rr(2,4)});
+}
+function spark(x,y,vx,vy,life){
+  addP({k:PK_SPARK,x,y,vx,vy,life:life||rr(0.25,0.6),max:0.6});
+}
+function dust(x,y,vx,vy,size,life){
+  addP({k:PK_DUST,x,y,vx,vy,life:life||rr(0.8,1.6),max:1.6,size:size||rr(3,7)});
+}
+
+function colToRGB(c){ return [c&255,(c>>8)&255,(c>>16)&255]; }
+
+function updateParticles(dt){
+  for(let k=parts.length-1;k>=0;k--){
+    const p=parts[k];
+    p.life -= dt;
+    if(p.k===PK_DEBRIS){
+      if(p.settled){ if(p.life<=0){ parts.splice(k,1);} continue; }
+      p.vy += 420*dt; p.vx *= (1-0.4*dt);
+      const nx = p.x + p.vx*dt, ny = p.y + p.vy*dt;
+      const ix = nx|0, iy = ny|0;
+      if(ix<1||ix>=GW-1||iy>=GH-1){ parts.splice(k,1); continue; }
+      if(iy>=0 && gmat[iy*GW+ix]!==M_EMPTY){
+        // settle: try to place as a sand-like debris cell on top? Just rest as particle sitting.
+        // slide a bit
+        if(Math.abs(p.vx)>30 && gmat[(iy)*GW+Math.max(0,Math.min(GW-1,(nx+Math.sign(p.vx)*2)|0))]===M_EMPTY){ p.vx*=0.5; p.x = nx; continue; }
+        p.settled = true; p.life = 1e9; p.vx=0; p.vy=0;
+        // rest just above the surface
+        p.y = iy - 0.5;
+        debrisCount++;
+        continue;
+      }
+      p.x=nx; p.y=ny;
+      if(p.life<=0){ p.settled=true; p.life=1e9; debrisCount++; }
+      continue;
+    }
+    if(p.life<=0){ parts.splice(k,1); continue; }
+    if(p.k===PK_SMOKE){ p.vy -= 12*dt; p.vx *= (1-0.6*dt); p.vx += Math.sin(p.y*0.05+time*1.3)*6*dt; p.size += 5*dt; }
+    else if(p.k===PK_FIRE){ p.vy -= 30*dt; p.size *= (1-0.8*dt); }
+    else if(p.k===PK_SPARK){ p.vy += 380*dt; }
+    else if(p.k===PK_DUST){ p.vy += 20*dt; p.vx*=(1-1.2*dt); p.size += 6*dt; }
+    else if(p.k===PK_EMBER){ p.vy += 200*dt; }
+    p.x += p.vx*dt; p.y += p.vy*dt;
+    if(p.k===PK_SPARK || p.k===PK_EMBER){
+      const ix=p.x|0, iy=p.y|0;
+      if(ix>=0&&iy>=0&&ix<GW&&iy<GH&&gmat[iy*GW+ix]!==M_EMPTY){ parts.splice(k,1); }
+    }
+  }
+}
+let debrisCount = 0;
+function clearDebris(){
+  for(let k=parts.length-1;k>=0;k--) if(parts[k].k===PK_DEBRIS) parts.splice(k,1);
+  debrisCount=0;
+  // settled debris chunks (detached parts) are real cells with obj -1; remove those too
+  for(const ch of chunks){ if(ch.settled){ for(const c of ch.cells){ const i=c.i; if(gobj[i]===-1){ gmat[i]=M_EMPTY; } } markDirty(ch.bx0, ch.by0, ch.bx1, ch.by1);} }
+  chunks = chunks.filter(c=>!c.settled);
+  terrainDirtyAll = true;
+}
+
+/* ---------- detached chunks ---------- */
+let chunks = [];
+const visitStamp = new Int32Array(N); let stamp = 0;
+const compQueue = new Int32Array(N);
+const supportMask = new Uint8Array(N);
+function supportCheck(){
+  // Support flood: terrain and the bottom row are anchored; object / settled-chunk cells are supported
+  // if connected (4-way) to anchored cells, or if terrain lies within 4 cells below them (small gaps).
+  const sup = supportMask;
+  sup.fill(0);
+  let head=0, tail=0;
+  for(let i=0;i<N;i++){
+    const m=gmat[i]; if(m===M_EMPTY) continue;
+    const y=(i/GW)|0, x=i%GW;
+    let seed = (gobj[i]===0) || y>=GH-1;
+    if(!seed && gobj[i]!==-1){
+      for(let d=1; d<=4 && y+d<GH; d++){ const j=(y+d)*GW+x; if(gmat[j]!==M_EMPTY){ if(gobj[j]===0) seed=true; break; } }
+    }
+    if(seed){ sup[i]=1; compQueue[tail++]=i; }
+  }
+  while(head<tail){
+    const i=compQueue[head++]; const x=i%GW, y=(i/GW)|0;
+    const nb=[x>0?i-1:-1, x<GW-1?i+1:-1, y>0?i-GW:-1, y<GH-1?i+GW:-1];
+    for(const j of nb){ if(j<0 || sup[j] || gmat[j]===M_EMPTY) continue; sup[j]=1; compQueue[tail++]=j; }
+  }
+  // unsupported components become falling chunks
+  const seen = visitStamp; stamp++;
+  for(let s=0;s<N;s++){
+    if(gmat[s]===M_EMPTY || sup[s] || gobj[s]===0 || seen[s]===stamp) continue;
+    head=0; tail=0; compQueue[tail++]=s; seen[s]=stamp;
+    const cells=[];
+    while(head<tail){
+      const i=compQueue[head++]; cells.push(i);
+      const x=i%GW, y=(i/GW)|0;
+      const nb=[x>0?i-1:-1, x<GW-1?i+1:-1, y>0?i-GW:-1, y<GH-1?i+GW:-1];
+      for(const j of nb){ if(j<0 || gmat[j]===M_EMPTY || gobj[j]===0 || sup[j] || seen[j]===stamp) continue; seen[j]=stamp; compQueue[tail++]=j; }
+    }
+    const ch = {cells:[], vx:rr(-15,15), vy:0, settled:false, bx0:GW, by0:GH, bx1:0, by1:0, fy:0};
+    for(const i of cells){
+      const x=i%GW, y=(i/GW)|0;
+      ch.cells.push({x, y, i, m:gmat[i], c:gcol[i], hp:ghp[i]});
+      ch.bx0=Math.min(ch.bx0,x); ch.by0=Math.min(ch.by0,y); ch.bx1=Math.max(ch.bx1,x); ch.by1=Math.max(ch.by1,y);
+    }
+    chunks.push(ch);
+    ch.set = new Set(cells);
+    for(const i of cells){ gmat[i]=M_EMPTY; hotList.delete(i); burnList.delete(i); }
+    markDirty(ch.bx0-1, ch.by0-1, ch.bx1+1, ch.by1+1);
+  }
+}
+let supportTimer = 0;
+function updateChunks(dt){
+  for(let k=chunks.length-1;k>=0;k--){
+    const ch=chunks[k];
+    if(ch.settled) continue;
+    ch.vy += 380*dt;
+    ch.fy += ch.vy*dt;
+    const step = Math.floor(ch.fy);
+    if(step<1) continue;
+    ch.fy -= step;
+    for(let s=0;s<step;s++){
+      // can move down?
+      let blocked=false;
+      const set = ch.set || (ch.set = new Set(ch.cells.map(c=>c.i)));
+      for(const c of ch.cells){
+        const ny=c.y+1; if(ny>=GH){ blocked=true; break; }
+        const j=(ny)*GW+c.x;
+        if(gmat[j]!==M_EMPTY && !set.has(j)){ blocked=true; break; }
+      }
+      if(blocked){ // settle into grid
+        for(const c of ch.cells){ const i=c.y*GW+c.x; if(gmat[i]===M_EMPTY || set.has(i)){ gmat[i]=c.m; gcol[i]=c.c; ghp[i]=c.hp; gobj[i]=-1; } }
+        ch.settled=true; markDirty(ch.bx0-1,ch.by0-1,ch.bx1+1,ch.by1+2);
+        break;
+      }
+      for(const c of ch.cells){ const i=c.y*GW+c.x; if(set.has(i) && gobj[i]!==0) { /* keep */ } }
+      // erase old
+      for(const c of ch.cells){ const i=c.y*GW+c.x; if(gmat[i]!==M_EMPTY && ch.cells===ch.cells){ /* only erase if belongs to chunk: cells in air aren't stamped until settled, so old positions are empty anyway */ } }
+      for(const c of ch.cells){ c.y += 1; }
+      ch.set = new Set(ch.cells.map(c=>c.y*GW+c.x));
+      ch.by0++; ch.by1++;
+    }
+  }
+}
+
+/* ---------- loose sand collapse: sand caves into tunnels/craters so the ground doesn't fill with scratch-like bore holes ---------- */
+let sandTimer = 0, sandActive = 0;
+function collapseSand(dt){
+  if(window.NOSAND) return;
+  sandTimer += dt;
+  if(sandTimer < 0.05) return;
+  sandTimer = 0;
+  let moved = 0;
+  for(let y=GH-2; y>=1; y--){
+    const row=y*GW;
+    for(let x=1; x<GW-1; x++){
+      const i=row+x;
+      if(gmat[i]!==M_SAND || gobj[i]!==0) continue;
+      const b=i+GW;
+      let t=-1;
+      if(gmat[b]===M_EMPTY) t=b;
+      else {
+        const dl=gmat[b-1]===M_EMPTY, dr=gmat[b+1]===M_EMPTY;
+        if(dl && dr) t = (Math.random()<0.5)? b-1 : b+1;
+        else if(dl && gmat[i-1]===M_EMPTY) t=b-1;
+        else if(dr && gmat[i+1]===M_EMPTY) t=b+1;
+      }
+      if(t<0) continue;
+      gmat[t]=M_SAND; gcol[t]=gcol[i]; ghp[t]=ghp[i]; gobj[t]=0; gheat[t]=gheat[i]; gburn[t]=0;
+      gmat[i]=M_EMPTY; ghp[i]=0; gheat[i]=0; gburn[i]=0; hotList.delete(i); burnList.delete(i);
+      const tx=t%GW, ty=(t/GW)|0;
+      markDirty(x-1,y-1,x+1,y+1); markDirty(tx-1,ty-1,tx+1,ty+1);
+      moved++;
+    }
+  }
+  if(moved){ sandActive = 3; structDirty = true; }
+}
+
+/* ---------- rounds ---------- */
+const ROUNDS = [
+  {id:'apfsds', name:'APFSDS', sub:'dart · 120mm', pen:150, speed:760, r:1, kind:'kinetic', rico:73, rate:1.6, mass:1.0, col:[210,200,170], trail:[255,190,110]},
+  {id:'ap', name:'AP', sub:'WW2 · 88mm', pen:78, speed:520, r:2, kind:'kinetic', rico:66, rate:1.4, mass:1.2, col:[120,120,110], trail:[255,200,120]},
+  {id:'heat', name:'HEAT', sub:'shaped charge', pen:120, speed:420, r:2, kind:'heat', rico:85, rate:1.5, mass:1.1, col:[110,120,80], trail:[255,170,90]},
+  {id:'he', name:'HE', sub:'blast + fragments', pen:12, speed:400, r:3, kind:'he', rico:89, rate:1.5, mass:1.4, col:[150,130,60], trail:[255,170,90], blast:26},
+  {id:'hesh', name:'HESH', sub:'squash head', pen:10, speed:380, r:3, kind:'hesh', rico:89, rate:1.5, mass:1.3, col:[130,120,70], trail:[255,170,90]},
+  {id:'inc', name:'Incendiary', sub:'fire spread', pen:30, speed:520, r:2, kind:'inc', rico:70, rate:0.5, mass:0.8, col:[170,80,40], trail:[255,140,60]},
+  {id:'rail', name:'Railgun', sub:'hypervelocity', pen:260, speed:1200, r:1, kind:'kinetic', rico:78, rate:2.2, mass:1.0, col:[190,190,200], trail:[255,220,160]},
+  {id:'therm', name:'Thermite', sub:'burns through', pen:20, speed:420, r:2, kind:'therm', rico:89, rate:1.2, mass:1.0, col:[160,90,60], trail:[255,160,80]},
+  {id:'cluster', name:'Cluster', sub:'airburst bomblets', pen:8, speed:380, r:3, kind:'cluster', rico:89, rate:2.0, mass:1.4, col:[120,110,60], trail:[255,170,90]},
+];
+const ROUND_BY_ID = {}; ROUNDS.forEach(r=>ROUND_BY_ID[r.id]=r);
+
+/* cannons */
+const CANNONS = [
+  {id:'tankgun', name:'Tank Gun', sub:'120mm smoothbore', len:34, rateMul:1.0, power:1.0},
+  {id:'atgun', name:'AT Gun', sub:'WW2 88mm', len:30, rateMul:1.0, power:0.95},
+  {id:'howitzer', name:'Howitzer', sub:'155mm · lobbing', len:26, rateMul:1.4, power:0.8},
+  {id:'autocannon', name:'Autocannon', sub:'30mm · rapid', len:22, rateMul:0.22, power:0.8},
+];
+let cannons = []; let nextCannonId = 1;
+function spawnCannon(type, x, y, angle, round){
+  const c = {id:nextCannonId++, type, x, y, angle: angle===undefined? -0.05 : angle, power:1, round: round||'apfsds', cool:0, recoil:0, flash:0, selected:false, grounded:false};
+  cannons.push(c); return c;
+}
+
+/* projectiles */
+let shots = [];
+let stats = {shots:0, hits:0, pens:0, ricos:0, nop:0, explosions:0, cookoffs:0};
+let time = 0;
+let shake = 0;
+let slowmo = false;
+
+function muzzleOf(c){
+  const def = CANNONS.find(k=>k.id===c.type)||CANNONS[0];
+  const L = def.len - c.recoil*6;
+  return [c.x + Math.cos(c.angle)*L, c.y - 8 + Math.sin(c.angle)*L];
+}
+
+function fireCannon(c){
+  if(c.cool>0) return false;
+  const def = CANNONS.find(k=>k.id===c.type)||CANNONS[0];
+  const R = ROUND_BY_ID[c.round] || ROUNDS[0];
+  c.cool = R.rate * def.rateMul;
+  const [mx,my] = muzzleOf(c);
+  const sp = R.speed * def.power * c.power * (c.type==='autocannon'?0.85:1);
+  launch(R, mx, my, c.angle, sp, c);
+  c.recoil = 1; c.flash = 1;
+  shake = Math.min(7, shake + (R.kind==='he'||R.kind==='cluster'?3.2:2.2));
+  // muzzle smoke & flash particles
+  for(let k=0;k<7;k++){ const a=c.angle+rr(-0.35,0.35); const s=rr(40,140); smoke(mx+Math.cos(a)*4, my+Math.sin(a)*4, Math.cos(a)*s, Math.sin(a)*s-10, rr(2,4), rr(0.6,1.3), 0.2); }
+  for(let k=0;k<6;k++){ const a=c.angle+rr(-0.3,0.3); const s=rr(80,220); spark(mx, my, Math.cos(a)*s, Math.sin(a)*s, rr(0.08,0.18)); }
+  for(let k=0;k<3;k++) fireP(mx+Math.cos(c.angle)*rr(0,8), my+Math.sin(c.angle)*rr(0,8), Math.cos(c.angle)*rr(60,140), Math.sin(c.angle)*rr(60,140), rr(3,5), rr(0.08,0.14));
+  dust(c.x, c.y-1, rr(-20,20), -10, 4, 1.0);
+  sfx('fire', R);
+  return true;
+}
+function launch(R, x, y, ang, sp, owner, extra){
+  const s = Object.assign({R, x, y, vx:Math.cos(ang)*sp, vy:Math.sin(ang)*sp, pen:R.pen, alive:true, inside:false, dist:0, hitInfo:null, trail:[], age:0, fuse:0, split:false, spin:0, owner, dmgScale:1, fromCannon:true}, extra||{});
+  shots.push(s); stats.shots++;
+  return s;
+}
+
+/* ---------- damage helpers ---------- */
+function heatCell(i, amt){ gheat[i] = Math.min(255, gheat[i]+amt); hotList.add(i); }
+function removeCell(i, vx, vy, debrisChance){
+  const m = gmat[i]; if(m===M_EMPTY) return;
+  const x=i%GW, y=(i/GW)|0;
+  if(Math.random() < (debrisChance===undefined?0.55:debrisChance)){
+    const c = colToRGB(gcol[i]);
+    debris(x+0.5, y+0.5, c, vx!==undefined?vx:rr(-60,60), vy!==undefined?vy:rr(-120,-30));
+  }
+  if(m===M_AMMO) pendingCook.push(i);
+  if(m===M_FUEL && Math.random()<0.5) igniteAround(x,y);
+  gmat[i]=M_EMPTY; ghp[i]=0; gheat[i]=0; gburn[i]=0; gobj[i]=0;
+  hotList.delete(i); burnList.delete(i);
+  markDirty(x-1,y-1,x+1,y+1);
+  structDirty = true;
+}
+let pendingCook = []; let lastCookReadout = -10;
+let structDirty = false;
+function damageCell(i, dmg, vx, vy){
+  const m=gmat[i]; if(m===M_EMPTY) return false;
+  ghp[i]-=dmg;
+  const x=i%GW, y=(i/GW)|0;
+  markDirty(x,y,x,y);
+  if(ghp[i]<=0){ removeCell(i, vx, vy); return true; }
+  return false;
+}
+function igniteAround(x,y){
+  for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){
+    const xx=x+dx, yy=y+dy; if(xx<0||yy<0||xx>=GW||yy>=GH) continue;
+    const i=yy*GW+xx; const m=gmat[i];
+    if(m!==M_EMPTY && MAT[m].flam>0.4 && gburn[i]===0){ gburn[i]= ri(120,220); burnList.add(i); }
+  }
+}
+function igniteCell(i){ const m=gmat[i]; if(m!==M_EMPTY && MAT[m].flam>0 && gburn[i]===0){ gburn[i]=ri(100,220); burnList.add(i);} }
+
+/* explosions */
+let explosionsFX = [];
+function explode(cx, cy, radius, power, opt={}){
+  stats.explosions++;
+  const r2 = radius*radius;
+  const x0=Math.max(0,Math.floor(cx-radius-1)), x1=Math.min(GW-1,Math.ceil(cx+radius+1));
+  const y0=Math.max(0,Math.floor(cy-radius-1)), y1=Math.min(GH-1,Math.ceil(cy+radius+1));
+  for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++){
+    const dx=x+0.5-cx, dy=y+0.5-cy; const d2=dx*dx+dy*dy;
+    if(d2>r2) continue;
+    const i=y*GW+x; const m=gmat[i]; if(m===M_EMPTY) continue;
+    const d=Math.sqrt(d2);
+    const fall = 1 - d/radius;
+    const dmg = power * fall * fall * MAT[m].blast * 2.2;
+    const nx = dx/(d||1), ny = dy/(d||1);
+    if(ghp[i]-dmg<=0){
+      const sp = 80 + 260*fall;
+      removeCell(i, nx*sp + rr(-30,30), ny*sp - rr(40,140), 0.7);
+    } else {
+      ghp[i]-=dmg; if(fall>0.3) heatCell(i, 120*fall);
+      if(MAT[m].flam>0.3 && fall>0.35) igniteCell(i);
+    }
+  }
+  markDirty(x0,y0,x1,y1);
+  // fragments
+  const nf = opt.frags===undefined ? Math.round(radius*1.4) : opt.frags;
+  for(let k=0;k<nf;k++){ const a=rr(0,Math.PI*2); const s=rr(120,420); spark(cx,cy,Math.cos(a)*s,Math.sin(a)*s-40, rr(0.3,0.8)); }
+  for(let k=0;k<Math.round(radius*0.9);k++){ const a=rr(0,Math.PI*2); const s=rr(20,90); fireP(cx+Math.cos(a)*radius*0.2, cy+Math.sin(a)*radius*0.2, Math.cos(a)*s, Math.sin(a)*s-30, rr(3,7), rr(0.25,0.55)); }
+  for(let k=0;k<Math.round(radius*0.8);k++){ const a=rr(-Math.PI,0); const s=rr(10,60); smoke(cx+rr(-radius*0.3,radius*0.3), cy+rr(-radius*0.3,radius*0.3), Math.cos(a)*s, -Math.abs(Math.sin(a))*s-20, rr(4,8), rr(1.6,3.2), 0.6); }
+  for(let k=0;k<Math.round(radius*0.5);k++){ dust(cx+rr(-radius,radius), cy+rr(-2,2), rr(-60,60), rr(-60,-10), rr(4,9), rr(1,2)); }
+  explosionsFX.push({x:cx,y:cy,r:radius,t:0,life:0.28});
+  shake = Math.min(12, shake + radius*0.28);
+  structDirty = true;
+  sfx('boom', radius);
+}
+
+function cookoff(i){
+  const x=i%GW, y=(i/GW)|0;
+  stats.cookoffs++;
+  explode(x, y, 9, 42, {frags:18});
+  if(time - lastCookReadout > 1.5){ lastCookReadout = time; readout('AMMO COOK-OFF', 'boom', ''); }
+}
+function processCook(){
+  if(!pendingCook.length) return;
+  const list = pendingCook; pendingCook = [];
+  // chain: explode at most a few per frame to avoid runaway cost
+  // group neighbouring ammo cells into one blast
+  const used = new Set(); let n=0;
+  for(const i of list){
+    if(used.has(i)) continue;
+    used.add(i);
+    const x=i%GW, y=(i/GW)|0;
+    for(const j of list){ if(!used.has(j) && Math.abs(j%GW-x)<=6 && Math.abs(((j/GW)|0)-y)<=6) used.add(j); }
+    cookoff(i);
+    if(++n>3) break;
+  }
+}
+
+/* ---------- fire & heat ---------- */
+let fireTimer=0;
+function updateFire(dt){
+  fireTimer += dt;
+  const step = fireTimer > 0.12;
+  if(step) fireTimer = 0;
+  if(burnList.size){
+    const arr = Array.from(burnList);
+    for(const i of arr){
+      if(gburn[i]===0 || gmat[i]===M_EMPTY){ burnList.delete(i); continue; }
+      const x=i%GW, y=(i/GW)|0;
+      if(Math.random()<0.35*dt*60/4) fireP(x+rr(-0.5,1.5), y, rr(-8,8), rr(-50,-20), rr(2,4), rr(0.3,0.6));
+      if(Math.random()<0.08) smoke(x, y-2, rr(-6,6), rr(-30,-15), rr(3,5), rr(1.5,2.8), 0.8);
+      if(!step) continue;
+      gburn[i] = Math.max(0, gburn[i]-6);
+      ghp[i] -= MAT[gmat[i]].hp*0.06 + 0.6;
+      heatCell(i, 30);
+      markDirty(x,y,x,y);
+      if(ghp[i]<=0){
+        const m=gmat[i];
+        removeCell(i, rr(-10,10), rr(-30,-5), 0.2);
+        if(m===M_FUEL && Math.random()<0.25) explode(x,y,12,40,{frags:12});
+        continue;
+      }
+      if(gburn[i]===0){ burnList.delete(i); continue; }
+      // spread
+      if(Math.random()<0.25){
+        const d = [[1,0],[-1,0],[0,1],[0,-1]][ri(0,3)];
+        const xx=x+d[0], yy=y+d[1]; if(xx<0||yy<0||xx>=GW||yy>=GH) continue;
+        const j=yy*GW+xx; const m=gmat[j];
+        if(m!==M_EMPTY && gburn[j]===0 && Math.random()<MAT[m].flam){ gburn[j]=ri(90,200); burnList.add(j); }
+        if(m===M_EMPTY && d[1]===-1){ /* flames rise visually */ }
+      }
+    }
+  }
+  if(hotList.size && step){
+    for(const i of Array.from(hotList)){
+      if(gmat[i]===M_EMPTY){ hotList.delete(i); continue; }
+      gheat[i] = Math.max(0, gheat[i]-7);
+      if(gheat[i]===0) hotList.delete(i);
+      markDirty(i%GW, (i/GW)|0, i%GW, (i/GW)|0);
+    }
+  }
+}
+
+/* ---------- thermite blobs ---------- */
+let thermites = [];
+
+/* ---------- projectile simulation ---------- */
+const GRAV = 70;
+function solidAt(x,y){ const ix=Math.floor(x), iy=Math.floor(y); if(ix<0||ix>=GW||iy<0) return false; if(iy>=GH) return true; return gmat[iy*GW+ix]!==M_EMPTY; }
+function matAt(x,y){ const ix=Math.floor(x), iy=Math.floor(y); if(ix<0||ix>=GW||iy<0) return M_EMPTY; if(iy>=GH) return M_ROCK; return gmat[iy*GW+ix]; }
+
+function surfaceNormal(x,y,dx,dy){
+  // gradient of solid field around point
+  let gx=0, gy=0;
+  const R=3;
+  for(let oy=-R;oy<=R;oy++) for(let ox=-R;ox<=R;ox++){
+    if(ox===0&&oy===0) continue;
+    if(solidAt(x+ox, y+oy)){ const d=ox*ox+oy*oy; gx -= ox/d; gy -= oy/d; }
+  }
+  let l=Math.hypot(gx,gy);
+  if(l<1e-4){ return [-dx,-dy]; }
+  return [gx/l, gy/l];
+}
+
+function showHit(s, result){
+  if(s.reported) return; s.reported = true;
+  const info = s.hitInfo || {eff:0, mat:''};
+  if(result==='pen') stats.pens++; else if(result==='rico') stats.ricos++; else stats.nop++;
+  stats.hits++;
+  const label = result==='pen' ? 'PENETRATED' : result==='rico' ? 'RICOCHET' : 'NO PENETRATION';
+  readout(label, result==='pen'?'pen':result==='rico'?'ric':'nop', (info.eff>0? Math.round(info.eff)+' mm eff. '+info.mat : info.mat), s.R.name);
+}
+
+function readout(title, cls, detail, round){
+  const box = document.getElementById('readout');
+  const d = document.createElement('div'); d.className='ro';
+  d.innerHTML = (round? '<span style="opacity:.7;font-weight:normal">'+round+' · </span>':'') + '<b class="'+cls+'">'+title+'</b>' + (detail? ' <span style="opacity:.85;font-weight:normal">· '+detail+'</span>':'');
+  box.appendChild(d);
+  while(box.children.length>3) box.removeChild(box.firstChild);
+  setTimeout(()=>{ d.style.opacity='0'; }, 2200);
+  setTimeout(()=>{ if(d.parentNode) d.parentNode.removeChild(d); }, 2800);
+}
+
+function impactFX(x,y,dx,dy,strength,metal){
+  const n = Math.round(4+strength*10);
+  for(let k=0;k<n;k++){
+    const a = Math.atan2(-dy,-dx) + rr(-0.9,0.9);
+    const s = rr(60,260)*Math.min(1.5,0.5+strength);
+    spark(x,y,Math.cos(a)*s,Math.sin(a)*s, rr(0.2,0.55));
+  }
+  for(let k=0;k<3;k++) dust(x+rr(-2,2), y+rr(-2,2), rr(-30,30), rr(-40,-10), rr(3,6), rr(0.7,1.3));
+  if(!metal) for(let k=0;k<2;k++) smoke(x,y,rr(-15,15),rr(-30,-10),rr(3,5),rr(0.8,1.4),0.3);
+}
+
+function updateShots(dt){
+  for(let k=shots.length-1;k>=0;k--){
+    const s = shots[k];
+    if(!s.alive){ shots.splice(k,1); continue; }
+    s.age += dt;
+    const R = s.R;
+    const grav = (R.kind==='kinetic') ? GRAV*0.25 : GRAV;
+    s.vy += grav*dt;
+    let speed = Math.hypot(s.vx,s.vy);
+    // cluster splits after travelling
+    if(R.kind==='cluster' && !s.split && (s.age>0.55 || s.y < 40)){
+      s.split=true; s.alive=false;
+      for(let b=0;b<3;b++) smoke(s.x,s.y,rr(-20,20),rr(-20,10),rr(3,5),1.0,0.3);
+      for(let b=0;b<6;b++){
+        const sub = Object.assign({}, ROUND_BY_ID.he, {kind:'he', blast:10, pen:6, name:'Bomblet', r:1.5});
+        launch(sub, s.x, s.y, 0, 0, s.owner, {vx:s.vx*0.8+rr(-90,60), vy:s.vy*0.5+rr(-40,40), reported:true});
+        stats.shots--;
+      }
+      for(let b=0;b<8;b++) spark(s.x,s.y,rr(-80,80),rr(-80,40),0.3);
+      continue;
+    }
+    // step in small increments
+    const stepLen = 0.5;
+    let dist = speed*dt;
+    let guard = 0;
+    while(dist>0 && s.alive && guard++<4000){
+      const sp = Math.hypot(s.vx,s.vy);
+      const dx = s.vx/sp, dy = s.vy/sp;
+      const st = Math.min(stepLen, dist);
+      dist -= st;
+      const nx = s.x + dx*st, ny = s.y + dy*st;
+      if(nx<0||nx>=GW||ny>=GH+5){ s.alive=false; break; }
+      if(s.inside){
+        // travelling through material
+        const m = matAt(nx, ny);
+        if(m===M_EMPTY){
+          // exited into air/cavity: record; if HEAT jet crossing air gap reduce effectiveness (spaced armour)
+          if(R.kind==='heat'){ s.gap = 0; s.inGap = true; }
+          s.x=nx; s.y=ny;
+          if(s.exitCheck===undefined) s.exitCheck=0;
+          s.airRun = (s.airRun||0)+st;
+          if(s.airRun>2.5){ s.inside=false; if(s.pen<=0){ s.alive=false; } }
+          continue;
+        }
+        s.airRun = 0;
+        if(s.inGap){ if(R.kind==='heat' && (s.gapCells||0)>3){ s.pen *= 0.55; } s.inGap=false; s.gapCells=0; }
+        const ix=Math.floor(nx), iy=Math.floor(ny);
+        const i = iy*GW+ix;
+        const mres = MAT[m].res;
+        // cost per cell depends on material resistance
+        const terr = (m===M_SAND||m===M_ROCK) ? 14 : 1; // earth/rock swallow rounds quickly so they leave craters, not long tunnels
+        s.pen -= mres * MM * 0.2 * st * (R.kind==='heat'?0.8:1) * terr;
+        s.cellsIn = (s.cellsIn||0)+st;
+        // carve
+        const rad = R.kind==='heat' ? 0.9 : (R.r + (R.kind==='kinetic'?0.2:0.6));
+        carve(nx, ny, rad, dx, dy, sp, m);
+        heatNear(nx, ny, rad+1.5, R.kind==='heat'?200:90);
+        if(m===M_FUEL && Math.random()<0.25) igniteAround(ix,iy);
+        if(R.kind==='inc' && Math.random()<0.3) igniteAround(ix,iy);
+        if(Math.random()<0.25) spark(nx, ny, -dx*rr(20,80)+rr(-30,30), -dy*rr(20,80)+rr(-30,30), rr(0.15,0.35));
+        s.x=nx; s.y=ny;
+        if(s.pen<=0){
+          // stopped inside: lodged
+          s.alive=false;
+          if(R.kind==='he'){ explode(nx,ny,R.blast||22,70); }
+          else if(R.kind==='therm'){ thermites.push({x:nx,y:ny,life:4.5}); }
+          else if(R.kind==='inc'){ igniteAround(ix,iy); explode(nx,ny,5,20,{frags:6}); }
+          else { // spall already; small fragments
+            for(let q=0;q<4;q++) spark(nx,ny,dx*rr(20,80)+rr(-40,40),dy*rr(20,80)+rr(-40,40),0.3);
+          }
+          if(!s.penetratedOut) showHit(s, s.throughAny ? 'pen' : 'nop');
+          break;
+        }
+        continue;
+      }
+      if(s.inGap){ s.gapCells = (s.gapCells||0) + st; }
+      // in air
+      if(!solidAt(nx,ny)){
+        s.x=nx; s.y=ny;
+        if(s.wasInside){ s.wasInside=false; s.throughAny = true; }
+        // trail
+        if(R.kind!=='kinetic' || Math.random()<0.5){ s.trail.push([nx,ny]); if(s.trail.length>14) s.trail.shift(); }
+        if(R.kind==='kinetic' && Math.random()<0.35) spark(nx,ny,rr(-5,5),rr(-5,5),0.12);
+        continue;
+      }
+      // ---- impact ----
+      const m = matAt(nx,ny);
+      const [ngx,ngy] = surfaceNormal(nx,ny,dx,dy);
+      let cosI = -(dx*ngx + dy*ngy); // 1 = head on, 0 = grazing
+      cosI = Math.max(0.02, Math.min(1, cosI));
+      const incDeg = Math.acos(cosI) * 180/Math.PI; // angle from normal
+      const ix=Math.floor(nx), iy=Math.floor(ny);
+      const i = iy*GW+ix;
+      const objId = iy>=GH ? 0 : gobj[i];
+      const isTerrain = objId===0;
+      // record hit info (first impact on a target)
+      if(!s.hitInfo && !isTerrain){
+        // measure thickness along direction until exit
+        let th=0, mm=nx+dx*0.3, yy=ny+dy*0.3, guard2=0;
+        const o0 = objId;
+        while(guard2++<300){ const m2=matAt(mm,yy); if(m2===M_EMPTY) break; if(m===M_ARMOR && m2!==M_ARMOR && m2!==M_ERA) break;
+          const ix2=Math.floor(mm), iy2=Math.floor(yy); if(iy2<GH && ix2>=0 && ix2<GW){ const o2=gobj[iy2*GW+ix2]; if(o2===0 || (o0>0 && o2===-1)) break; }
+          th+=0.5; mm -= ngx*0.5; yy -= ngy*0.5; }
+        const los = th / Math.max(0.3, cosI);
+        s.hitInfo = {eff: los*MM*MAT[m].res/MAT[M_ARMOR].res, plate: th*MM, mat: MAT[m].name, inc: incDeg};
+      }
+      const metal = (m===M_ARMOR||m===M_MILD||m===M_ENGINE||m===M_ALU||m===M_ERA);
+      // reactive armour: disrupts HEAT & reduces kinetic
+      if(m===M_ERA && !s.eraHit){
+        s.eraHit = true;
+        explode(nx,ny,7,30,{frags:14});
+        if(R.kind==='heat') s.pen *= 0.35; else s.pen *= 0.8;
+        removeCell(i, rr(-40,40), rr(-80,-20));
+      }
+      // ricochet check for kinetic rounds
+      if((R.kind==='kinetic' || R.kind==='inc') && incDeg > R.rico && metal && !s.noRico){
+        // reflect velocity about normal
+        const dot = s.vx*ngx + s.vy*ngy;
+        s.vx = (s.vx - 2*dot*ngx)*0.75; s.vy = (s.vy - 2*dot*ngy)*0.75;
+        s.pen *= 0.5;
+        s.noRico = true;
+        impactFX(nx,ny,dx,dy,1,true);
+        carve(nx,ny,1.5,dx,dy,sp,m);
+        heatNear(nx,ny,3,200);
+        showHit(s, 'rico');
+        sfx('ric');
+        // small chance to break apart
+        continue;
+      }
+      // HE / HESH / cluster bomblet / thermite: detonate on contact
+      if(R.kind==='he'){
+        s.alive=false;
+        // light damage into surface then blast
+        carve(nx,ny,2.5,dx,dy,sp,m);
+        explode(nx - dx*2, ny - dy*2, R.blast||26, 95);
+        if(!isTerrain){ showHit(s, 'nop'); if(s.hitInfo) s.hitInfo.mat = 'blast · ' + s.hitInfo.mat; }
+        break;
+      }
+      if(R.kind==='hesh'){
+        s.alive=false;
+        hesh(s, nx, ny, dx, dy, m);
+        break;
+      }
+      if(R.kind==='therm'){
+        s.alive=false;
+        thermites.push({x:nx - dx, y:ny - dy, life:5});
+        impactFX(nx,ny,dx,dy,0.4,metal);
+        break;
+      }
+      if(R.kind==='cluster'){
+        s.alive=false; explode(nx,ny,R.blast||10,50); break;
+      }
+      // kinetic / heat / incendiary: enter material
+      const angFactor = Math.pow(cosI, R.kind==='heat'?0.35:0.85); // effective pen drops with angle
+      s.pen *= angFactor;
+      // HEAT: jet forms
+      impactFX(nx, ny, dx, dy, R.kind==='heat'?1.2:0.9, metal);
+      if(R.kind==='heat' && !s.detonated){
+        s.detonated = true;
+        explode(nx-dx*1.5, ny-dy*1.5, 6, 35, {frags:14});
+      }
+      heatNear(nx,ny,3,230);
+      s.inside = true; s.wasInside = true;
+      carve(nx, ny, R.r+0.8, dx, dy, sp, m);
+      s.x=nx; s.y=ny;
+      if(isTerrain && !s.hitInfo){ s.terrainHit = true; }
+    }
+    if(s.alive && s.age>12) s.alive=false;
+    if(!s.alive && s.throughAny && !s.reported){ showHit(s,'pen'); }
+    if(!s.alive && !s.reported && s.hitInfo && !s.inside){ showHit(s,'nop'); }
+    if(!s.alive) shots.splice(k,1);
+  }
+}
+
+function carve(cx, cy, rad, dx, dy, sp, m){
+  const x0=Math.floor(cx-rad-1), x1=Math.ceil(cx+rad+1), y0=Math.floor(cy-rad-1), y1=Math.ceil(cy+rad+1);
+  for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++){
+    if(x<0||y<0||x>=GW||y>=GH) continue;
+    const d = Math.hypot(x+0.5-cx, y+0.5-cy);
+    if(d>rad+0.5) continue;
+    const i=y*GW+x; const mm=gmat[i]; if(mm===M_EMPTY) continue;
+    if(d<=rad){
+      const c = colToRGB(gcol[i]);
+      if(Math.random()<0.5) debris(x+0.5,y+0.5,c, dx*rr(20,90)+rr(-50,50), dy*rr(20,90)-rr(20,90));
+      if(mm===M_AMMO) pendingCook.push(i);
+      if(mm===M_FUEL && Math.random()<0.6) igniteAround(x,y);
+      gmat[i]=M_EMPTY; ghp[i]=0; gheat[i]=0; gburn[i]=0; gobj[i]=0; hotList.delete(i); burnList.delete(i);
+      structDirty = true;
+    } else {
+      ghp[i]-=MAT[mm].hp*0.25; heatCell(i, 60);
+      if(ghp[i]<=0) removeCell(i);
+    }
+  }
+  markDirty(x0-1,y0-1,x1+1,y1+1);
+}
+function heatNear(cx, cy, rad, amt){
+  const x0=Math.floor(cx-rad), x1=Math.ceil(cx+rad), y0=Math.floor(cy-rad), y1=Math.ceil(cy+rad);
+  for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++){
+    if(x<0||y<0||x>=GW||y>=GH) continue;
+    if(Math.hypot(x+0.5-cx,y+0.5-cy)>rad) continue;
+    const i=y*GW+x; if(gmat[i]===M_EMPTY) continue;
+    heatCell(i, amt*(1-Math.hypot(x+0.5-cx,y+0.5-cy)/(rad+0.5)));
+  }
+  markDirty(x0,y0,x1,y1);
+}
+function hesh(s, nx, ny, dx, dy, m){
+  // march through material along direction to find back face
+  let x=nx, y=ny, th=0, guard=0;
+  while(guard++<300 && solidAt(x,y)){ const mm2=matAt(x,y); if(m===M_ARMOR && mm2!==M_ARMOR && mm2!==M_ERA) break; x+=dx*0.5; y+=dy*0.5; th+=0.5; }
+  const bx=x, by=y;
+
+  // squash head: small surface crater, shock travels through plate, spall scab on inner face
+  explode(nx-dx*1.5, ny-dy*1.5, 7, 30, {frags:10});
+  carve(nx,ny,2.5,dx,dy,100,m);
+  if(th>1 && th < 70){
+    // spall cone inward
+    const R = Math.max(3.5, 8 - th*0.06);
+    for(let k=0;k<Math.round(14+th);k++){
+      const a = Math.atan2(dy,dx) + rr(-0.55,0.55);
+      const spd = rr(60,200);
+      const px = bx + Math.cos(a)*rr(0,3), py = by + Math.sin(a)*rr(0,3);
+      spallBits.push({x:px, y:py, vx:Math.cos(a)*spd, vy:Math.sin(a)*spd, life:0.35, dmg:40});
+    }
+    // detach a scab: remove disc just inside back face
+    const sx = bx - dx*1.5, sy = by - dy*1.5;
+    for(let oy=-R;oy<=R;oy++) for(let ox=-R;ox<=R;ox++){
+      if(ox*ox+oy*oy>R*R) continue;
+      const xx=Math.floor(sx+ox), yy=Math.floor(sy+oy); if(xx<0||yy<0||xx>=GW||yy>=GH) continue;
+      const i=yy*GW+xx; if(gmat[i]===M_EMPTY) continue;
+      removeCell(i, dx*rr(60,160)+rr(-30,30), dy*rr(60,160)+rr(-60,20), 0.9);
+    }
+    heatNear(nx,ny,4,200);
+    if(s.hitInfo) readout('SPALL (HESH)', 'pen', Math.round(th*MM)+' mm plate · '+s.hitInfo.mat, 'HESH');
+    s.reported = true; stats.pens++; stats.hits++;
+  } else {
+    if(!s.reported && s.hitInfo) showHit(s, 'nop');
+  }
+  sfx('boom', 8);
+}
+let spallBits = [];
+function updateSpall(dt){
+  for(let k=spallBits.length-1;k>=0;k--){
+    const p=spallBits[k]; p.life-=dt;
+    const steps=3;
+    for(let q=0;q<steps;q++){
+      p.x += p.vx*dt/steps; p.y += p.vy*dt/steps;
+      const ix=Math.floor(p.x), iy=Math.floor(p.y);
+      if(ix<0||iy<0||ix>=GW||iy>=GH){ p.life=0; break; }
+      const i=iy*GW+ix;
+      if(gmat[i]!==M_EMPTY){ damageCell(i, p.dmg, p.vx*0.3, p.vy*0.3); p.dmg*=0.6; if(p.dmg<8){ p.life=0; break; } }
+    }
+    if(Math.random()<0.6) spark(p.x,p.y,p.vx*0.2,p.vy*0.2,0.15);
+    if(p.life<=0) spallBits.splice(k,1);
+  }
+}
+function updateThermite(dt){
+  for(let k=thermites.length-1;k>=0;k--){
+    const t=thermites[k]; t.life-=dt;
+    // burn downward/around: destroy cells nearby, strong against metal
+    for(let q=0;q<5;q++){
+      const x=Math.floor(t.x+rr(-3.5,3.5)), y=Math.floor(t.y+rr(-2,4));
+      if(x<0||y<0||x>=GW||y>=GH) continue;
+      const i=y*GW+x; const m=gmat[i];
+      if(m!==M_EMPTY){ damageCell(i, 26, rr(-20,20), rr(-60,-10)); heatNear(x,y,2.5,120); if(MAT[m].flam>0.3) igniteCell(i); }
+    }
+    // sits on surfaces; sinks slowly while melting through; falls only in open air
+    const supported = solidAt(t.x, t.y+1.5) || solidAt(t.x-2, t.y+1.5) || solidAt(t.x+2, t.y+1.5) || solidAt(t.x+2.5, t.y) || solidAt(t.x-2.5, t.y);
+    t.vy = (t.vy||0);
+    if(supported){ t.vy = 0; t.sink = (t.sink||0) + dt; if(t.sink > 0.35){ t.sink = 0; if(solidAt(t.x, t.y+1.5)) t.y += 1; } }
+    else { t.vy += 300*dt; t.y += t.vy*dt; if(t.y>GH) t.life=0; }
+    for(let q=0;q<2;q++) spark(t.x+rr(-2,2), t.y+rr(-2,2), rr(-60,60), rr(-140,-20), rr(0.2,0.5));
+    if(Math.random()<0.5) fireP(t.x, t.y-1, rr(-10,10), rr(-40,-10), rr(2,4), 0.4);
+    if(Math.random()<0.2) smoke(t.x, t.y-3, rr(-5,5), -20, 3, 1.2, 0.2);
+    if(t.life<=0) thermites.splice(k,1);
+  }
+}
+
+/* ---------- background (parallax desert proving ground) ---------- */
+let bgSky=null, bgFar=null, bgMid=null, bgNear=null;
+function mkCanvas(w,h){ const c=document.createElement('canvas'); c.width=w; c.height=h; return c; }
+function buildBackground(){
+  seed = 99;
+  // sky
+  bgSky = mkCanvas(4, 256);
+  let g = bgSky.getContext('2d');
+  let grd = g.createLinearGradient(0,0,0,256);
+  grd.addColorStop(0,'#6f8fae'); grd.addColorStop(0.45,'#b9b3a4'); grd.addColorStop(0.75,'#e3c08c'); grd.addColorStop(1,'#efd2a0');
+  g.fillStyle=grd; g.fillRect(0,0,4,256);
+  // sun glow
+  // far mountains
+  bgFar = mkCanvas(1024, 160); g = bgFar.getContext('2d');
+  g.fillStyle='#9a7f78';
+  g.beginPath(); g.moveTo(0,160);
+  let y=90; for(let x=0;x<=1024;x+=8){ y += (rnd()-0.5)*14; y = Math.max(40, Math.min(120, y)); if(rnd()<0.08) y -= 18; g.lineTo(x,y);} g.lineTo(1024,160); g.fill();
+  g.fillStyle='#8a706c';
+  g.beginPath(); g.moveTo(0,160);
+  y=110; for(let x=0;x<=1024;x+=6){ y += (rnd()-0.5)*10; y = Math.max(70, Math.min(135, y)); g.lineTo(x,y);} g.lineTo(1024,160); g.fill();
+  // haze at bottom
+  grd = g.createLinearGradient(0,90,0,160); grd.addColorStop(0,'rgba(230,200,160,0)'); grd.addColorStop(1,'rgba(232,204,160,0.75)');
+  g.fillStyle=grd; g.fillRect(0,0,1024,160);
+  // mid: mesas, dunes, distant hangars, radar tower
+  bgMid = mkCanvas(1024, 140); g = bgMid.getContext('2d');
+  g.fillStyle='#c49a66';
+  g.beginPath(); g.moveTo(0,140);
+  for(let x=0;x<=1024;x+=4){ const yy = 96 + Math.sin(x*0.012)*12 + Math.sin(x*0.031+2)*6; g.lineTo(x,yy);} g.lineTo(1024,140); g.fill();
+  // mesa
+  g.fillStyle='#a8704a';
+  g.beginPath(); g.moveTo(600,110); g.lineTo(612,62); g.lineTo(700,58); g.lineTo(716,110); g.closePath(); g.fill();
+  g.fillStyle='#8e5c3c'; g.fillRect(612,62,104,6);
+  g.fillStyle='#b8805a'; g.fillRect(616,70,4,38); g.fillRect(660,70,3,38);
+  // hangars
+  function hangar(x, base, w, h, col){
+    g.fillStyle=col; g.beginPath(); g.moveTo(x,base); g.lineTo(x,base-h*0.45); g.quadraticCurveTo(x+w/2, base-h*1.25, x+w, base-h*0.45); g.lineTo(x+w,base); g.closePath(); g.fill();
+    g.fillStyle='rgba(0,0,0,0.25)'; g.fillRect(x+w*0.38, base-h*0.5, w*0.24, h*0.5);
+    g.fillStyle='rgba(255,240,210,0.18)'; g.fillRect(x+2, base-h*0.42, 3, h*0.42);
+  }
+  hangar(120, 112, 70, 40, '#8d8474'); hangar(200, 112, 56, 32, '#847b6c');
+  hangar(840, 112, 80, 44, '#8d8474');
+  // control tower
+  g.fillStyle='#7d7466'; g.fillRect(300, 50, 8, 62); g.fillStyle='#6a6256'; g.fillRect(292, 40, 24, 14); g.fillStyle='#d8c08a'; g.fillRect(294,43,20,5);
+  g.fillStyle='#5a5248'; g.fillRect(303,30,2,10);
+  // near: scrub, rocks, fence posts, range flags
+  bgNear = mkCanvas(1024, 80); g = bgNear.getContext('2d');
+  for(let k=0;k<60;k++){
+    const x=rnd()*1024, base=70+rnd()*8;
+    if(rnd()<0.5){ // scrub bush
+      g.fillStyle = rnd()<0.5 ? '#7d7a42' : '#6b6a3a';
+      const r=3+rnd()*5; g.beginPath(); g.arc(x, base-r*0.6, r, 0, Math.PI*2); g.fill();
+      g.fillStyle='#8d8a4c'; g.beginPath(); g.arc(x-r*0.3, base-r, r*0.5, 0, Math.PI*2); g.fill();
+    } else { // rock
+      g.fillStyle='#9a8060'; g.beginPath(); g.moveTo(x-6,base); g.lineTo(x-3,base-5-rnd()*3); g.lineTo(x+4,base-4); g.lineTo(x+7,base); g.closePath(); g.fill();
+      g.fillStyle='#b89a74'; g.fillRect(x-3,base-5,3,1);
+    }
+  }
+  for(let x=20;x<1024;x+=64){ // fence posts
+    g.fillStyle='#5e4630'; g.fillRect(x, 50, 2, 26);
+  }
+  g.fillStyle='rgba(90,70,50,0.6)'; g.fillRect(0,56,1024,1); g.fillRect(0,66,1024,1);
+  // flag poles
+  for(const x of [400, 760]){ g.fillStyle='#4a3a2a'; g.fillRect(x, 18, 2, 58); g.fillStyle='#c8502a'; g.beginPath(); g.moveTo(x+2,18); g.lineTo(x+16,23); g.lineTo(x+2,28); g.fill(); }
+}
+
+function drawBackground(cam){
+  // sky
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(bgSky, 0, 0, 4, 256, 0, 0, VW, VH);
+  const horizon = cam.sy(GROUND_BASE);
+  // sun
+  const sunX = VW*0.74 - cam.x*cam.s*0.02, sunY = horizon - VH*0.42;
+  let grd = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, VH*0.35);
+  grd.addColorStop(0,'rgba(255,236,190,0.95)'); grd.addColorStop(0.12,'rgba(255,222,160,0.55)'); grd.addColorStop(1,'rgba(255,210,150,0)');
+  ctx.fillStyle=grd; ctx.beginPath(); ctx.arc(sunX,sunY,VH*0.35,0,Math.PI*2); ctx.fill();
+  ctx.imageSmoothingEnabled = false;
+  const s = cam.s;
+  function tile(img, par, yBottomWorld, scale){
+    const w = img.width*scale*s/ (cam.baseScale) * cam.baseScale; // width in screen px
+    const dw = img.width * s * scale, dh = img.height * s * scale;
+    let off = -cam.x * s * par;
+    off = ((off % dw)+dw)%dw;
+    const yb = cam.sy(yBottomWorld);
+    for(let x=-off-dw; x<VW; x+=dw){ ctx.drawImage(img, x, yb-dh, dw+1, dh); }
+  }
+  tile(bgFar, 0.15, GROUND_BASE+4, 1.4);
+  tile(bgMid, 0.35, GROUND_BASE+3, 1.2);
+  tile(bgNear, 0.7, GROUND_BASE+1, 1.0);
+}
+
+/* ---------- camera ---------- */
+const cam = {x:0, y:0, s:1, baseScale:1};
+cam.sx = (wx)=> (wx - cam.x)*cam.s;
+cam.sy = (wy)=> (wy - cam.y)*cam.s;
+cam.wx = (sx)=> sx/cam.s + cam.x;
+cam.wy = (sy)=> sy/cam.s + cam.y;
+let userZoom = 1;
+function fitCamera(){
+  // fit world height-ish: show from ~120 above ground to bottom
+  const portrait = VH > VW;
+  const wantW = portrait ? 440 : 640;
+  cam.baseScale = VW / wantW;
+  cam.s = cam.baseScale * userZoom;
+  clampCam();
+}
+function clampCam(){
+  const visW = VW/cam.s, visH = VH/cam.s;
+  cam.x = Math.max(0, Math.min(GW - visW, cam.x));
+  if(visW > GW) cam.x = (GW-visW)/2;
+  // vertical: keep ground in lower part
+  const bottomTarget = GH + 30/cam.s;
+  cam.y = bottomTarget - visH;
+  if(visH > GH+60) cam.y = GH - visH + 20;
+}
+
+function resize(){
+  DPR = Math.min(window.devicePixelRatio||1, 2);
+  VW = window.innerWidth; VH = window.innerHeight;
+  cv.width = Math.round(VW*DPR); cv.height = Math.round(VH*DPR);
+  cv.style.width = VW+'px'; cv.style.height = VH+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  fitCamera();
+}
+window.addEventListener('resize', resize);
+
+/* ---------- drawing entities ---------- */
+function drawChunk(ch){
+  if(ch.settled) return;
+  for(const c of ch.cells){
+    const col = colToRGB(c.c);
+    ctx.fillStyle = 'rgb('+col[0]+','+col[1]+','+col[2]+')';
+    ctx.fillRect(Math.floor(cam.sx(c.x)), Math.floor(cam.sy(c.y)), Math.ceil(cam.s), Math.ceil(cam.s));
+  }
+}
+
+function drawCannon(c){
+  const s = cam.s;
+  const x = cam.sx(c.x), y = cam.sy(c.y);
+  const def = CANNONS.find(k=>k.id===c.type)||CANNONS[0];
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  const px = Math.max(1, s);
+  // base / carriage
+  ctx.fillStyle='#3a2c20';
+  ctx.fillRect(-10*px, -3*px, 20*px, 3*px);
+  // wheels
+  ctx.fillStyle='#2a2420'; ctx.beginPath(); ctx.arc(-5*px, -5*px, 5*px, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle='#6a5a44'; ctx.beginPath(); ctx.arc(-5*px, -5*px, 2.5*px, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle='#2a2420'; ctx.beginPath(); ctx.arc(5*px, -5*px, 5*px, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle='#6a5a44'; ctx.beginPath(); ctx.arc(5*px, -5*px, 2.5*px, 0, Math.PI*2); ctx.fill();
+  // shield
+  ctx.fillStyle='#5d6238'; ctx.beginPath(); ctx.moveTo(-7*px,-4*px); ctx.lineTo(-6*px,-16*px); ctx.lineTo(4*px,-17*px); ctx.lineTo(5*px,-4*px); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#767c48'; ctx.fillRect(-6*px,-16*px, 10*px, 1*px);
+  // barrel
+  ctx.save();
+  ctx.translate(0, -8*px);
+  ctx.rotate(c.angle);
+  const L = (def.len - c.recoil*6);
+  const thick = c.type==='autocannon'? 2.2 : c.type==='howitzer'? 4.2 : 3.4;
+  ctx.fillStyle='#4e5232'; ctx.fillRect(-6*px - c.recoil*4*px, -thick*0.9*px, 12*px, thick*1.8*px); // breech
+  ctx.fillStyle='#5c6038'; ctx.fillRect(0, -thick/2*px, L*px, thick*px);
+  ctx.fillStyle='#7a7e4c'; ctx.fillRect(0, -thick/2*px, L*px, 1*px);
+  ctx.fillStyle='#3e4226'; ctx.fillRect(0, (thick/2-1)*px, L*px, 1*px);
+  if(c.type==='tankgun'){ ctx.fillStyle='#6a6e42'; ctx.fillRect(L*0.35*px, -(thick/2+0.8)*px, L*0.25*px, (thick+1.6)*px); }
+  ctx.fillStyle='#2e3020'; ctx.fillRect((L-2)*px, -(thick/2+0.6)*px, 2.5*px, (thick+1.2)*px);
+  if(c.type==='railgun'){}
+  // muzzle flash
+  if(c.flash>0){
+    const f = c.flash;
+    ctx.fillStyle='rgba(255,190,90,'+(0.85*f)+')';
+    ctx.beginPath(); ctx.moveTo(L*px, -1*px); ctx.lineTo((L+10*f+4)*px, -6*f*px); ctx.lineTo((L+6*f)*px, 0); ctx.lineTo((L+10*f+4)*px, 6*f*px); ctx.lineTo(L*px, 1*px); ctx.fill();
+    ctx.fillStyle='rgba(255,230,170,'+(0.9*f)+')'; ctx.beginPath(); ctx.arc((L+3)*px, 0, 3*f*px, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+  // selection ring & aim guide
+  if(c===selected){
+    ctx.strokeStyle='rgba(255,200,110,0.9)'; ctx.lineWidth=2;
+    ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.arc(0,-8*px, 20*px, 0, Math.PI*2); ctx.stroke();
+    ctx.setLineDash([]);
+    // ammo label
+    ctx.fillStyle='rgba(30,18,10,0.75)'; ctx.fillRect(-18*px, -36*px, 36*px, 9*px);
+    ctx.fillStyle='#f6d9a0'; ctx.font='bold '+Math.max(9, 7*px)+'px sans-serif'; ctx.textAlign='center';
+    ctx.fillText(ROUND_BY_ID[c.round].name, 0, -29*px);
+  }
+  ctx.restore();
+  if(c===selected && aiming){
+    drawTrajectory(c);
+  }
+}
+function drawTrajectory(c){
+  const def = CANNONS.find(k=>k.id===c.type)||CANNONS[0];
+  const R = ROUND_BY_ID[c.round];
+  let [x,y] = muzzleOf(c);
+  const sp = R.speed*def.power*c.power;
+  let vx=Math.cos(c.angle)*sp, vy=Math.sin(c.angle)*sp;
+  const grav = R.kind==='kinetic'? GRAV*0.25 : GRAV;
+  ctx.fillStyle='rgba(255,220,150,0.85)';
+  const dt=0.025;
+  for(let k=0;k<70;k++){
+    vy += grav*dt; x += vx*dt; y += vy*dt;
+    if(solidAt(x,y) || x<0 || x>GW || y>GH) break;
+    if(k%2===0){ const r=Math.max(1.2, 1.4*cam.s); ctx.beginPath(); ctx.arc(cam.sx(x), cam.sy(y), r, 0, Math.PI*2); ctx.fill(); }
+  }
+}
+
+function drawShots(){
+  for(const s of shots){
+    const R = s.R;
+    const x=cam.sx(s.x), y=cam.sy(s.y);
+    const a = Math.atan2(s.vy, s.vx);
+    // trail
+    if(s.trail.length>1){
+      ctx.strokeStyle = R.kind==='kinetic' ? 'rgba(255,200,120,0.55)' : 'rgba(200,180,150,0.35)';
+      ctx.lineWidth = Math.max(1, (R.kind==='kinetic'?1:1.5)*cam.s);
+      ctx.beginPath();
+      s.trail.forEach((p,i)=>{ if(i===0) ctx.moveTo(cam.sx(p[0]),cam.sy(p[1])); else ctx.lineTo(cam.sx(p[0]),cam.sy(p[1])); });
+      ctx.stroke();
+    }
+    ctx.save(); ctx.translate(x,y); ctx.rotate(a);
+    const sc = cam.s;
+    if(R.id==='apfsds' || R.id==='rail'){
+      ctx.fillStyle = R.id==='rail' ? '#d8d8e0' : '#d8ccaa'; ctx.fillRect(-7*sc, -0.6*sc, 12*sc, 1.2*sc);
+      ctx.fillStyle='#fff0c0'; ctx.fillRect(3*sc, -0.6*sc, 2*sc, 1.2*sc);
+      if(R.id==='rail'){ ctx.fillStyle='rgba(255,190,110,0.6)'; ctx.fillRect(-12*sc, -1*sc, 6*sc, 2*sc); }
+    } else if(R.kind==='heat' || R.kind==='he' || R.kind==='hesh' || R.kind==='cluster'){
+      ctx.fillStyle = 'rgb('+R.col.join(',')+')';
+      ctx.beginPath(); ctx.moveTo(5*sc,0); ctx.lineTo(1*sc,-2.2*sc); ctx.lineTo(-4*sc,-2.2*sc); ctx.lineTo(-4*sc,2.2*sc); ctx.lineTo(1*sc,2.2*sc); ctx.fill();
+      ctx.fillStyle='#3a3020'; ctx.fillRect(-6*sc,-1.5*sc,2*sc,3*sc);
+    } else {
+      ctx.fillStyle = 'rgb('+R.col.join(',')+')';
+      ctx.beginPath(); ctx.moveTo(4*sc,0); ctx.lineTo(0,-1.8*sc); ctx.lineTo(-4*sc,-1.8*sc); ctx.lineTo(-4*sc,1.8*sc); ctx.lineTo(0,1.8*sc); ctx.fill();
+      if(R.kind==='inc'){ ctx.fillStyle='#ff9a40'; ctx.fillRect(-5*sc,-1*sc,1.5*sc,2*sc); }
+    }
+    ctx.restore();
+  }
+}
+
+function drawParticles(){
+  const s = cam.s;
+  for(const p of parts){
+    const x = cam.sx(p.x), y = cam.sy(p.y);
+    if(x<-20||y<-20||x>VW+20||y>VH+20) continue;
+    const t = Math.max(0, p.life/p.max);
+    switch(p.k){
+      case PK_DEBRIS: {
+        ctx.fillStyle = 'rgb('+p.col[0]+','+p.col[1]+','+p.col[2]+')';
+        const sz = Math.max(1, Math.round(p.size*s));
+        ctx.fillRect(Math.floor(x), Math.floor(y), sz, sz);
+        break; }
+      case PK_SMOKE: {
+        const a = 0.55*Math.min(1,t*1.5)*(1-p.dark*0.3);
+        const v = Math.round(150 - p.dark*80 + (1-t)*20);
+        ctx.fillStyle = 'rgba('+v+','+(v-6)+','+(v-14)+','+a.toFixed(3)+')';
+        ctx.beginPath(); ctx.arc(x,y,p.size*s,0,Math.PI*2); ctx.fill();
+        break; }
+      case PK_FIRE: {
+        const r = Math.round(230+20*t), g = Math.round(90+110*t), b = Math.round(20+40*t);
+        ctx.fillStyle = 'rgba('+r+','+g+','+b+','+(0.85*Math.min(1,t*2)).toFixed(3)+')';
+        ctx.beginPath(); ctx.arc(x,y,Math.max(1,p.size*s),0,Math.PI*2); ctx.fill();
+        break; }
+      case PK_SPARK: {
+        ctx.strokeStyle = 'rgba(255,'+Math.round(170+70*t)+','+Math.round(80+80*t)+','+Math.min(1,t*1.5).toFixed(3)+')';
+        ctx.lineWidth = Math.max(1, 0.9*s);
+        ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x - p.vx*0.025*s, y - p.vy*0.025*s); ctx.stroke();
+        break; }
+      case PK_DUST: {
+        ctx.fillStyle = 'rgba(196,166,120,'+(0.5*t).toFixed(3)+')';
+        ctx.beginPath(); ctx.arc(x,y,p.size*s,0,Math.PI*2); ctx.fill();
+        break; }
+      case PK_EMBER: {
+        ctx.fillStyle='rgba(255,150,60,0.9)'; ctx.fillRect(x,y,Math.max(1,s),Math.max(1,s)); break; }
+    }
+  }
+  for(const t of thermites){
+    const x=cam.sx(t.x), y=cam.sy(t.y);
+    ctx.fillStyle='rgba(255,220,150,0.9)'; ctx.beginPath(); ctx.arc(x,y,3*s,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='rgba(255,150,60,0.5)'; ctx.beginPath(); ctx.arc(x,y,6*s,0,Math.PI*2); ctx.fill();
+  }
+  for(let k=explosionsFX.length-1;k>=0;k--){
+    const e=explosionsFX[k];
+    const t=e.t/e.life;
+    const x=cam.sx(e.x), y=cam.sy(e.y);
+    const r=e.r*s*(0.4+0.8*t);
+    const grd=ctx.createRadialGradient(x,y,0,x,y,r);
+    grd.addColorStop(0,'rgba(255,220,150,'+(0.75*(1-t)).toFixed(3)+')');
+    grd.addColorStop(0.5,'rgba(240,140,50,'+(0.6*(1-t)).toFixed(3)+')');
+    grd.addColorStop(1,'rgba(120,60,30,0)');
+    ctx.fillStyle=grd; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+  }
+}
+
+/* ---------- sound (simple synth) ---------- */
+let AC = null, soundOn = true;
+function sfx(kind, arg){
+  if(!soundOn) return;
+  try{
+    if(!AC){ AC = new (window.AudioContext||window.webkitAudioContext)(); }
+    if(AC.state==='suspended') AC.resume();
+    const t = AC.currentTime;
+    if(kind==='fire'){
+      const dur = 0.25;
+      const buf = AC.createBuffer(1, AC.sampleRate*dur, AC.sampleRate);
+      const d = buf.getChannelData(0);
+      for(let i=0;i<d.length;i++){ d[i] = (Math.random()*2-1) * Math.pow(1-i/d.length, 2.5); }
+      const src = AC.createBufferSource(); src.buffer = buf;
+      const f = AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value = 900;
+      const gn = AC.createGain(); gn.gain.value = 0.35;
+      src.connect(f); f.connect(gn); gn.connect(AC.destination); src.start(t);
+      const o = AC.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(40, t+0.2);
+      const g2 = AC.createGain(); g2.gain.setValueAtTime(0.4, t); g2.gain.exponentialRampToValueAtTime(0.001, t+0.22);
+      o.connect(g2); g2.connect(AC.destination); o.start(t); o.stop(t+0.25);
+    } else if(kind==='boom'){
+      const dur = Math.min(1.2, 0.4 + arg*0.03);
+      const buf = AC.createBuffer(1, AC.sampleRate*dur, AC.sampleRate);
+      const d = buf.getChannelData(0);
+      for(let i=0;i<d.length;i++){ d[i] = (Math.random()*2-1) * Math.pow(1-i/d.length, 1.8); }
+      const src = AC.createBufferSource(); src.buffer = buf;
+      const f = AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value = 300;
+      const gn = AC.createGain(); gn.gain.value = Math.min(0.6, 0.2 + arg*0.015);
+      src.connect(f); f.connect(gn); gn.connect(AC.destination); src.start(t);
+    } else if(kind==='ric'){
+      const o = AC.createOscillator(); o.type='triangle'; o.frequency.setValueAtTime(1800, t); o.frequency.exponentialRampToValueAtTime(700, t+0.3);
+      const g2 = AC.createGain(); g2.gain.setValueAtTime(0.12, t); g2.gain.exponentialRampToValueAtTime(0.001, t+0.3);
+      o.connect(g2); g2.connect(AC.destination); o.start(t); o.stop(t+0.32);
+    }
+  }catch(e){}
+}
+
+/* ---------- input & UI ---------- */
+let selected = null;       // selected cannon
+let aiming = false;
+let placing = null;        // {kind:'cannon'|'round'|'target', id}
+let ghost = null;          // {x,y}
+let fireHeld = false;
+let pointers = new Map();
+let dragState = null;
+
+function canvasPos(e){ const r = cv.getBoundingClientRect(); return [e.clientX-r.left, e.clientY-r.top]; }
+function cannonAt(wx, wy){
+  let best=null, bd=1e9;
+  for(const c of cannons){ const d = Math.hypot(c.x-wx, (c.y-8)-wy); if(d<24 && d<bd){ bd=d; best=c; } }
+  return best;
+}
+function groundSnapY(x){ return groundAt(Math.round(x)); }
+
+cv.addEventListener('pointerdown', (e)=>{
+  cv.setPointerCapture(e.pointerId);
+  const [sx,sy] = canvasPos(e);
+  pointers.set(e.pointerId, {sx,sy});
+  if(pointers.size===2){ const pts=[...pointers.values()]; dragState={pinch:true, d0:Math.hypot(pts[0].sx-pts[1].sx, pts[0].sy-pts[1].sy), z0:userZoom}; return; }
+  const wx = cam.wx(sx), wy = cam.wy(sy);
+  hideHint();
+  if(placing){ dragState = {place:true, sx, sy, moved:false}; ghost = {x:wx, y:wy}; return; }
+  const c = cannonAt(wx, wy);
+  if(c){ selected = c; aiming = true; dragState = {aim:c, sx, sy}; updateAmmoSel(); return; }
+  dragState = {pan:true, sx, sy, camx:cam.x, moved:false};
+});
+cv.addEventListener('pointermove', (e)=>{
+  const [sx,sy] = canvasPos(e);
+  if(pointers.has(e.pointerId)) pointers.set(e.pointerId, {sx,sy});
+  if(dragState && dragState.pinch && pointers.size>=2){
+    const pts=[...pointers.values()]; const d=Math.hypot(pts[0].sx-pts[1].sx, pts[0].sy-pts[1].sy);
+    userZoom = Math.max(0.6, Math.min(3, dragState.z0 * d/dragState.d0)); fitCamera(); return;
+  }
+  const wx = cam.wx(sx), wy = cam.wy(sy);
+  if(placing && !dragState){ ghost={x:wx,y:wy}; return; }
+  if(!dragState) { if(placing) ghost={x:wx,y:wy}; return; }
+  if(dragState.place){ ghost={x:wx,y:wy}; if(Math.hypot(sx-dragState.sx, sy-dragState.sy)>8) dragState.moved=true; return; }
+  if(dragState.aim){
+    const c = dragState.aim;
+    let a = Math.atan2(wy-(c.y-8), wx-c.x);
+    // allow full circle but prefer
+    c.angle = a;
+    const d = Math.hypot(wx-c.x, wy-(c.y-8));
+    c.power = Math.max(0.35, Math.min(1.25, d/140));
+    return;
+  }
+  if(dragState.pan){
+    const dx = sx - dragState.sx;
+    if(Math.abs(dx)>6) dragState.moved = true;
+    cam.x = dragState.camx - dx/cam.s; clampCam();
+  }
+});
+function pointerUp(e){
+  const [sx,sy] = canvasPos(e);
+  pointers.delete(e.pointerId);
+  if(!dragState) return;
+  if(dragState.pinch){ if(pointers.size<2) dragState=null; return; }
+  if(dragState.place){
+    const wx = cam.wx(sx), wy = cam.wy(sy);
+    doPlace(wx, wy);
+  } else if(dragState.aim){
+    aiming = false;
+  } else if(dragState.pan && !dragState.moved){
+    selected = null; updateAmmoSel();
+  }
+  dragState = null;
+}
+cv.addEventListener('pointerup', pointerUp);
+cv.addEventListener('pointercancel', (e)=>{ pointers.delete(e.pointerId); dragState=null; aiming=false; });
+cv.addEventListener('wheel', (e)=>{ e.preventDefault(); userZoom = Math.max(0.6, Math.min(3, userZoom * (e.deltaY<0?1.1:0.9))); fitCamera(); }, {passive:false});
+
+function doPlace(wx, wy){
+  if(!placing) return;
+  if(placing.kind==='target'){
+    spawnTarget(placing.id, wx, {flip: wx < GW/2 ? false : false});
+  } else if(placing.kind==='cannon'){
+    const gy = groundSnapY(wx);
+    const y = wy < gy-30 ? wy : gy;
+    const c = spawnCannon(placing.id, Math.max(10,Math.min(GW-10,wx)), y, wx < GW/2 ? -0.04 : Math.PI+0.04, currentRound);
+    // face toward nearest target
+    const t = nearestTarget(c.x);
+    if(t){ const tx = t.x0 + t.w/2; c.angle = tx >= c.x ? -0.03 : Math.PI+0.03; if(y < groundSnapY(wx)-30) c.angle = Math.atan2((t.y0+t.h/2)-(y-8), tx-c.x); }
+    selected = c; updateAmmoSel();
+  } else if(placing.kind==='round'){
+    // place a one-shot launcher: a small "round" pod that acts like a cannon
+    const c = spawnCannon('tankgun', Math.max(10,Math.min(GW-10,wx)), Math.max(20, wy+8), 0, placing.id);
+    c.pod = true;
+    const t = nearestTarget(c.x);
+    if(t){ const tx=t.x0+t.w/2; c.angle = Math.atan2((t.y0+t.h/2)-(c.y-8), tx-c.x); }
+    selected = c; updateAmmoSel();
+  }
+  ghost = null;
+}
+function nearestTarget(x){ let best=null, bd=1e9; for(const o of objects){ const d=Math.abs(o.x0+o.w/2-x); if(d<bd){bd=d; best=o;} } return best; }
+
+let hintHidden = false;
+function hideHint(){ if(hintHidden) return; hintHidden=true; const h=document.getElementById('hint'); h.style.opacity='0'; setTimeout(()=>h.style.display='none', 500); }
+function showToast(msg){ const h=document.getElementById('hint'); h.style.display='block'; h.style.opacity='1'; h.textContent=msg; clearTimeout(showToast.t); showToast.t=setTimeout(()=>{ h.style.opacity='0'; }, 2600); }
+
+/* ammo bar */
+let currentRound = 'apfsds';
+function buildAmmoBar(){
+  const bar = document.getElementById('ammo'); bar.innerHTML='';
+  for(const R of ROUNDS){
+    const d = document.createElement('div'); d.className='ammo'; d.dataset.id=R.id;
+    const c = document.createElement('canvas'); c.width=48; c.height=16; drawRoundIcon(c, R);
+    d.appendChild(c);
+    const n = document.createElement('div'); n.textContent = R.name; d.appendChild(n);
+    d.addEventListener('pointerdown', (e)=>{ e.stopPropagation(); currentRound = R.id; if(selected) selected.round = R.id; updateAmmoSel(); hideHint(); });
+    bar.appendChild(d);
+  }
+  updateAmmoSel();
+}
+function updateAmmoSel(){
+  const sel = selected ? selected.round : currentRound;
+  document.querySelectorAll('.ammo').forEach(d=> d.classList.toggle('sel', d.dataset.id===sel));
+}
+function drawRoundIcon(c, R){
+  const g = c.getContext('2d'); g.clearRect(0,0,48,16);
+  const col = 'rgb('+R.col.join(',')+')';
+  g.fillStyle = col;
+  if(R.id==='apfsds'||R.id==='rail'){
+    g.fillRect(6,7,32,2); g.fillStyle='#f4e8c0'; g.fillRect(36,7,4,2);
+    g.fillStyle='#8a7a50'; g.fillRect(6,5,3,6); g.fillRect(14,5,3,6);
+    if(R.id==='rail'){ g.fillStyle='#ffb060'; g.fillRect(2,7,4,2); }
+  } else {
+    g.fillStyle='#9a7a3a'; g.fillRect(4,4,16,8); // casing
+    g.fillStyle=col; g.beginPath(); g.moveTo(20,4); g.lineTo(40,8); g.lineTo(20,12); g.fill();
+    if(R.kind==='inc'){ g.fillStyle='#e0502a'; g.fillRect(36,7,4,2); }
+    if(R.kind==='heat'){ g.fillStyle='#e0c070'; g.fillRect(30,7,8,2); }
+    if(R.kind==='therm'){ g.fillStyle='#ff9a40'; g.fillRect(22,6,6,4); }
+    g.fillStyle='rgba(255,255,255,0.25)'; g.fillRect(4,4,16,2);
+  }
+}
+
+/* fire button: tap = one shot, hold = auto */
+const bFire = document.getElementById('bFire');
+function tryFire(){
+  if(!selected){ if(cannons.length){ selected = cannons[cannons.length-1]; updateAmmoSel(); } else { showToast('Spawn a cannon first: tap SPAWN'); return; } }
+  fireCannon(selected);
+}
+bFire.addEventListener('pointerdown', (e)=>{ e.preventDefault(); fireHeld = true; bFire.classList.add('held'); hideHint(); tryFire(); fireHoldTimer = 0; fireHoldStarted = false; });
+let fireHoldTimer = 0, fireHoldStarted = false;
+['pointerup','pointercancel','pointerleave'].forEach(ev=> bFire.addEventListener(ev, ()=>{ fireHeld=false; bFire.classList.remove('held'); }));
+
+document.getElementById('bSlow').addEventListener('click', ()=>{ slowmo=!slowmo; const b=document.getElementById('bSlow'); b.classList.toggle('on', slowmo); b.querySelector('small').textContent = slowmo?'on · 0.25x':'off'; });
+document.getElementById('bDebris').addEventListener('click', ()=>{ clearDebris(); });
+document.getElementById('bReset').addEventListener('click', ()=>{ resetRange(); });
+document.getElementById('bDelete').addEventListener('click', ()=>{ if(selected){ cannons = cannons.filter(c=>c!==selected); selected=null; updateAmmoSel(); } else showToast('Tap a cannon to select it, then DELETE'); });
+document.getElementById('bSpawn').addEventListener('click', ()=> openSpawn());
+document.getElementById('bShop').addEventListener('click', ()=> openShop());
+
+function resetRange(){
+  gmat.fill(0); ghp.fill(0); gheat.fill(0); gburn.fill(0); gobj.fill(0); gcol.fill(0);
+  hotList.clear(); burnList.clear();
+  objects = []; cannons = []; selected = null; shots = []; parts.length = 0; chunks = []; thermites = []; spallBits = []; explosionsFX = []; pendingCook = [];
+  debrisCount = 0; shake = 0;
+  stats.shots=0; stats.hits=0; stats.pens=0; stats.ricos=0; stats.nop=0; stats.explosions=0; stats.cookoffs=0;
+  document.getElementById('readout').innerHTML='';
+  buildTerrain();
+  setupDefaultScene();
+  updateAmmoSel();
+  showToast('Range reset');
+}
+
+/* spawn panel */
+const panel = document.getElementById('panel'), sheet = document.getElementById('sheet');
+function closePanel(){ panel.classList.remove('show'); }
+panel.addEventListener('pointerdown', (e)=>{ if(e.target===panel) closePanel(); });
+function spriteThumb(id, h){
+  const sp = getSprite(id);
+  const c = document.createElement('canvas'); c.width=sp.w; c.height=sp.h;
+  const g = c.getContext('2d'); const img = g.createImageData(sp.w, sp.h); const px = new Uint32Array(img.data.buffer);
+  for(let i=0;i<sp.w*sp.h;i++){ px[i] = sp.m[i] ? (sp.c[i] | 0xff000000)>>>0 : 0; }
+  g.putImageData(img,0,0);
+  const scale = Math.min(1, 96/sp.w, (h||48)/sp.h);
+  c.style.width = Math.round(sp.w*scale)+'px'; c.style.height = Math.round(sp.h*scale)+'px';
+  return c;
+}
+function openSpawn(){
+  sheet.innerHTML = '';
+  const h = document.createElement('h2'); h.innerHTML = '<span>SPAWN</span>';
+  const x = document.createElement('div'); x.className='btn close'; x.textContent='✕'; x.onclick=closePanel; h.appendChild(x);
+  sheet.appendChild(h);
+  const mk = (title, items, kind, thumbFn) => {
+    const t = document.createElement('h3'); t.textContent = title; sheet.appendChild(t);
+    const g = document.createElement('div'); g.className='grid';
+    for(const it of items){
+      const c = document.createElement('div'); c.className='card';
+      c.appendChild(thumbFn(it));
+      const n = document.createElement('div'); n.textContent = it.name; c.appendChild(n);
+      if(it.sub){ const s=document.createElement('small'); s.textContent=it.sub; c.appendChild(s); }
+      c.addEventListener('click', ()=>{ placing = {kind, id: it.id}; closePanel(); showToast('Tap on the range to place ' + it.name + (kind==='target'?' (keep tapping to place more)':'')); if(kind!=='target'){ /* stay? */ } placeSticky = (kind==='target'); });
+      g.appendChild(c);
+    }
+    sheet.appendChild(g);
+  };
+  mk('CANNONS', CANNONS, 'cannon', (it)=>{ const c=document.createElement('canvas'); c.width=64; c.height=40; drawCannonIcon(c,it); c.style.width='64px'; c.style.height='40px'; return c; });
+  mk('TARGETS', TARGETS, 'target', (it)=>spriteThumb(it.id));
+  mk('ROUNDS (place anywhere, aim, fire)', ROUNDS, 'round', (it)=>{ const c=document.createElement('canvas'); c.width=48; c.height=16; drawRoundIcon(c,it); c.style.width='72px'; c.style.height='24px'; return c; });
+  const row = document.createElement('div'); row.className='row';
+  const done = document.createElement('div'); done.className='btn'; done.textContent='DONE PLACING'; done.onclick=()=>{ placing=null; ghost=null; closePanel(); };
+  row.appendChild(done); sheet.appendChild(row);
+  const note = document.createElement('div'); note.className='note'; note.textContent = 'Targets can be placed as many times as you like. Tap a placed cannon to select it, drag to aim (drag distance sets power), then FIRE. Hold FIRE for automatic fire.';
+  sheet.appendChild(note);
+  panel.classList.add('show');
+}
+let placeSticky = false;
+function drawCannonIcon(c, it){
+  const g=c.getContext('2d'); g.clearRect(0,0,64,40);
+  g.fillStyle='#3a2c20'; g.fillRect(10,34,44,3);
+  g.fillStyle='#2a2420'; g.beginPath(); g.arc(22,29,7,0,Math.PI*2); g.fill(); g.beginPath(); g.arc(40,29,7,0,Math.PI*2); g.fill();
+  g.fillStyle='#6a5a44'; g.beginPath(); g.arc(22,29,3.5,0,Math.PI*2); g.fill(); g.beginPath(); g.arc(40,29,3.5,0,Math.PI*2); g.fill();
+  g.fillStyle='#5d6238'; g.beginPath(); g.moveTo(18,31); g.lineTo(20,12); g.lineTo(36,11); g.lineTo(38,31); g.closePath(); g.fill();
+  g.save(); g.translate(30,22); g.rotate(-0.12);
+  g.fillStyle='#4e5232'; g.fillRect(-8,-4,14,8);
+  g.fillStyle='#5c6038'; const L = it.len*0.8; const th = it.id==='autocannon'?3:it.id==='howitzer'?6:5;
+  g.fillRect(0,-th/2,L,th); g.fillStyle='#7a7e4c'; g.fillRect(0,-th/2,L,1);
+  g.fillStyle='#2e3020'; g.fillRect(L-3,-th/2-1,3,th+2);
+  g.restore();
+}
+function openShop(){
+  sheet.innerHTML='';
+  const h = document.createElement('h2'); h.innerHTML = '<span>SHOP</span>';
+  const x = document.createElement('div'); x.className='btn close'; x.textContent='✕'; x.onclick=closePanel; h.appendChild(x);
+  sheet.appendChild(h);
+  const note0 = document.createElement('div'); note0.className='note'; note0.innerHTML = '<b>All core rounds, explosives and targets are free.</b> Packs below are optional extras and cosmetics. Purchases are not enabled in this test build.';
+  sheet.appendChild(note0);
+  const mk = (title, items) => {
+    const t = document.createElement('h3'); t.textContent = title; sheet.appendChild(t);
+    const g = document.createElement('div'); g.className='grid';
+    for(const it of items){
+      const c = document.createElement('div'); c.className='card locked';
+      const l = document.createElement('div'); l.className='lock'; l.textContent='🔒'; c.appendChild(l);
+      const sw = document.createElement('div'); sw.style.cssText='width:64px;height:36px;border-radius:6px;border:1px solid #7a5432;background:'+it.bg; c.appendChild(sw);
+      const n = document.createElement('div'); n.textContent = it.name; c.appendChild(n);
+      const s=document.createElement('small'); s.textContent=it.sub; c.appendChild(s);
+      c.addEventListener('click', ()=>{ s.textContent = 'Coming soon'; });
+      g.appendChild(c);
+    }
+    sheet.appendChild(g);
+  };
+  mk('WEAPON PACK (fun extra rounds)', [
+    {name:'Plasma Lance', sub:'sci-fi · preview', bg:'linear-gradient(135deg,#d8d0c0,#8a6a9a)'},
+    {name:'Napalm Drum', sub:'preview', bg:'linear-gradient(135deg,#e08a3a,#7a2a1a)'},
+    {name:'Bunker Buster', sub:'preview', bg:'linear-gradient(135deg,#8a8a7a,#3a3a30)'},
+  ]);
+  mk('SKIN PACK (cosmetics)', [
+    {name:'Winter Camo', sub:'vehicle skins', bg:'linear-gradient(135deg,#e8e4dc,#9a958a)'},
+    {name:'Desert Pink', sub:'vehicle skins', bg:'linear-gradient(135deg,#d8a890,#a8705a)'},
+    {name:'Night Range', sub:'background', bg:'linear-gradient(135deg,#2a2a4a,#0e0e1e)'},
+    {name:'Gold Tracers', sub:'tracer colour', bg:'linear-gradient(135deg,#f0d070,#a07820)'},
+  ]);
+  const t = document.createElement('h3'); t.textContent = 'REWARDED AD (optional)'; sheet.appendChild(t);
+  const b = document.createElement('div'); b.className='btn'; b.style.height='44px'; b.textContent='▶ Watch ad to try a locked skin (preview)';
+  b.onclick=()=>{ b.textContent='Ads not enabled in this test build'; };
+  sheet.appendChild(b);
+  const t2 = document.createElement('h3'); t2.textContent = 'HOW TO PLAY'; sheet.appendChild(t2);
+  const help = document.createElement('div'); help.className='note';
+  help.innerHTML = '• <b>SPAWN</b>: place cannons, rounds or targets anywhere on the range. Place as many as you like.<br>• Tap a cannon to select it. <b>Drag</b> to aim; how far you drag sets the power.<br>• <b>FIRE</b>: tap for one shot, hold for auto-fire. Pick the round from the bar at the bottom.<br>• Damage stays and builds up until you press <b>RESET</b>.<br>• <b>SLOW-MO</b> is optional. <b>CLEAR</b> removes debris piles.<br>• Drag empty ground to pan, pinch to zoom.<br>• Rounds: APFSDS and railgun punch deep narrow holes and bounce off steep armour. HEAT fires a jet that spaced gaps weaken. HE blasts and fragments. HESH knocks spall off the inside face. Incendiary and thermite start fires. Fuel burns and ammo cooks off.';
+  sheet.appendChild(help);
+  const snd = document.createElement('div'); snd.className='btn'; snd.style.marginTop='8px'; snd.style.height='40px'; snd.textContent = soundOn? 'Sound: on' : 'Sound: off';
+  snd.onclick=()=>{ soundOn=!soundOn; snd.textContent = soundOn? 'Sound: on' : 'Sound: off'; };
+  sheet.appendChild(snd);
+  panel.classList.add('show');
+}
+
+// finish placing: after placing a cannon/round, leave placement mode; targets stay sticky
+const _doPlace = doPlace;
+doPlace = function(wx, wy){ _doPlace(wx, wy); if(placing && !placeSticky){ placing=null; ghost=null; } };
+
+/* ---------- default scene ---------- */
+function setupDefaultScene(){
+  spawnTarget('ww2', 300);
+  spawnTarget('dummy', 405);
+  spawnTarget('mbt', 540);
+  const c = spawnCannon('tankgun', 70, groundAt(70), -0.06, 'apfsds');
+  selected = c;
+}
+
+/* ---------- main loop ---------- */
+let last = performance.now();
+let fps = 60, fpsAcc = 0, fpsN = 0, frameMs = 16;
+let frames = 0;
+function updateCannons(dt){
+  for(const c of cannons){
+    if(c.cool>0) c.cool -= dt;
+    if(c.recoil>0) c.recoil = Math.max(0, c.recoil - dt*5);
+    if(c.flash>0) c.flash = Math.max(0, c.flash - dt*9);
+  }
+  if(fireHeld && selected){
+    fireHoldTimer += dt;
+    if(fireHoldTimer > 0.28){ fireHoldStarted = true; fireCannon(selected); }
+  }
+}
+function updateExplosionsFX(dt){ for(let k=explosionsFX.length-1;k>=0;k--){ const e=explosionsFX[k]; e.t+=dt; if(e.t>=e.life) explosionsFX.splice(k,1);} }
+
+let structCheckTimer = 0;
+function simulate(dt){
+  time += dt;
+  updateCannons(dt);
+  updateShots(dt);
+  processCook();
+  updateSpall(dt);
+  updateThermite(dt);
+  updateFire(dt);
+  updateParticles(dt);
+  updateExplosionsFX(dt);
+  if(structDirty){ structCheckTimer += dt; if(structCheckTimer>0.25){ structCheckTimer=0; structDirty=false; supportCheck(); } }
+  updateChunks(dt);
+  // collapseSand(dt); // v2: sand collapse sank the whole range into a dark pit; disabled for v1
+  shake = Math.max(0, shake - dt*22);
+}
+
+function drawGhost(){
+  if(!placing || !ghost) return;
+  const s = cam.s;
+  ctx.globalAlpha = 0.65;
+  if(placing.kind==='target'){
+    const sp = getSprite(placing.id);
+    if(!ghostCv[placing.id]){
+      const c = mkCanvas(sp.w, sp.h); const g = c.getContext('2d'); const img = g.createImageData(sp.w, sp.h); const px = new Uint32Array(img.data.buffer);
+      for(let i=0;i<sp.w*sp.h;i++) px[i] = sp.m[i] ? (sp.c[i]|0xff000000)>>>0 : 0;
+      g.putImageData(img,0,0); ghostCv[placing.id]=c;
+    }
+    let gy = GH; const x0 = Math.round(ghost.x - sp.w/2);
+    for(let x=Math.max(0,x0); x<Math.min(GW,x0+sp.w); x++) gy = Math.min(gy, groundY[x]);
+    ctx.drawImage(ghostCv[placing.id], Math.round(cam.sx(x0)), Math.round(cam.sy(gy - sp.h + 1)), sp.w*s, sp.h*s);
+  } else {
+    const gy = groundSnapY(ghost.x);
+    const y = (placing.kind==='cannon') ? (ghost.y < gy-30 ? ghost.y : gy) : ghost.y+8;
+    const tmp = {type: placing.kind==='cannon'? placing.id : 'tankgun', x:ghost.x, y, angle: ghost.x<GW/2? -0.04: Math.PI+0.04, recoil:0, flash:0, round: placing.kind==='round'? placing.id : currentRound, power:1};
+    drawCannon(tmp);
+  }
+  ctx.globalAlpha = 1;
+  // placement marker
+  ctx.strokeStyle='rgba(255,210,130,0.8)'; ctx.lineWidth=2; ctx.setLineDash([5,4]);
+  ctx.beginPath(); ctx.arc(cam.sx(ghost.x), cam.sy(ghost.y), 18, 0, Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+}
+const ghostCv = {};
+
+function render(){
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  let ox=0, oy=0;
+  if(shake>0.1){ ox = rr(-shake,shake); oy = rr(-shake,shake); }
+  ctx.save();
+  ctx.translate(ox, oy);
+  drawBackground(cam);
+  redrawWorld();
+  ctx.imageSmoothingEnabled = false;
+  // dark earth behind the terrain so craters and tunnels read as holes, not background
+  ctx.fillStyle = '#3a2a1c';
+  ctx.beginPath();
+  const gx0 = Math.max(0, Math.floor(cam.x)-1), gx1 = Math.min(GW-1, Math.ceil(cam.x + VW/cam.s)+1);
+  ctx.moveTo(cam.sx(gx0), cam.sy(groundY[gx0]+1));
+  for(let x=gx0; x<=gx1; x++) ctx.lineTo(cam.sx(x+1), cam.sy(groundY[x]+1));
+  ctx.lineTo(cam.sx(gx1+1), cam.sy(GH+40));
+  ctx.lineTo(cam.sx(gx0), cam.sy(GH+40));
+  ctx.closePath(); ctx.fill();
+  ctx.drawImage(wcv, Math.floor(cam.sx(0)), Math.floor(cam.sy(0)), Math.ceil(GW*cam.s), Math.ceil(GH*cam.s));
+  for(const ch of chunks) drawChunk(ch);
+  for(const c of cannons) drawCannon(c);
+  drawShots();
+  drawParticles();
+  drawGhost();
+  ctx.restore();
+  // vignette
+  frames++;
+}
+
+let statsTimer = 0;
+function loop(now){
+  let dtReal = Math.min(0.05, (now-last)/1000); last = now;
+  if(dtReal>0){ const inst = 1/dtReal; fps += (inst-fps)*0.05; }
+  frameMs += (dtReal*1000 - frameMs)*0.05;
+  const dt = slowmo ? dtReal*0.25 : dtReal;
+  // substep for slow frames
+  if(dt > 1/45){ simulate(dt/2); simulate(dt/2); } else simulate(dt);
+  render();
+  statsTimer += dtReal;
+  if(statsTimer > 0.5){ statsTimer = 0; document.getElementById('stats').innerHTML = Math.round(fps)+' fps<br>'+stats.shots+' shots'; }
+  requestAnimationFrame(loop);
+}
+
+/* ---------- init ---------- */
+buildBackground();
+buildTerrain();
+resize();
+cam.x = 0;
+clampCam();
+setupDefaultScene();
+buildAmmoBar();
+requestAnimationFrame(loop);
+
+/* ---------- debug/test API ---------- */
+window.SPALL = {
+  spawnTarget, spawnCannon, fireCannon, resetRange, clearDebris,
+  get stats(){ return stats; }, get fps(){ return fps; }, get frameMs(){ return frameMs; },
+  get cannons(){ return cannons; }, get objects(){ return objects; },
+  get particles(){ return parts.length; }, get shots(){ return shots.length; }, get chunks(){ return chunks.length; },
+  select(c){ selected = c; updateAmmoSel(); },
+  setSlowmo(v){ slowmo = !!v; },
+  countSolid(){ let n=0; for(let i=0;i<N;i++) if(gmat[i]!==M_EMPTY && gobj[i]!==0) n++; return n; },
+  countBurning(){ return burnList.size; },
+  cam, setZoom(z){ userZoom = z; fitCamera(); }, panTo(x){ cam.x = x; clampCam(); },
+  fire(cannonIdx, round, angle, power){ const c = cannons[cannonIdx]; if(!c) return false; if(round) c.round = round; if(angle!==undefined) c.angle = angle; if(power!==undefined) c.power = power; c.cool = 0; return fireCannon(c); },
+  place(kind, id){ placing = {kind, id}; placeSticky = kind==='target'; },
+};
+</script>
+</body>
+</html>
