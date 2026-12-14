@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0b1016">
-<title>Spallstorm</title>
+<title>Spallstorm Sandbox</title><meta name="apple-mobile-web-app-title" content="Spallstorm Sandbox">
 <style>
 :root{--amber:#e8a23a;--txt:#e9e6de;--dim:#8a93a0;--panel:rgba(13,18,25,0.84);--line:rgba(160,180,200,0.12);--red:#d6553a}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -12,7 +12,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 .glass{background:var(--panel);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid var(--line);box-shadow:0 6px 18px rgba(0,0,0,0.35)}
 #top{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:calc(env(safe-area-inset-left) + 12px);right:calc(env(safe-area-inset-right) + 12px);display:flex;align-items:flex-start;gap:12px;pointer-events:none}
 #brand{pointer-events:none;font-weight:800;letter-spacing:0.32em;font-size:11px;color:rgba(236,230,218,0.9);padding:8px 2px;text-shadow:0 1px 8px rgba(0,0,0,0.6)}
-#brand span{color:var(--amber)}
+#brand span{color:var(--amber)}#brand em{font-style:normal;font-weight:700;letter-spacing:0.28em;color:rgba(236,230,218,0.55);margin-left:4px}
 #ro{pointer-events:none;min-width:230px;max-width:300px;border-radius:12px;padding:9px 12px 10px;opacity:0;transform:translateY(-4px);transition:opacity .25s,transform .25s}
 #ro.on{opacity:1;transform:none}
 #ro .r1{display:flex;gap:6px;align-items:baseline;font-size:11px;font-weight:600;letter-spacing:0.04em;white-space:nowrap;overflow:hidden}
@@ -89,14 +89,14 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 #loading{position:fixed;inset:0;background:#0b1016;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:50;transition:opacity .5s}
 #loading.done{opacity:0;pointer-events:none}
 #loading h1{margin:0;font-size:22px;letter-spacing:0.5em;font-weight:800;padding-left:0.5em}#loading h1 span{color:var(--amber)}
-#loading p{font-size:10px;letter-spacing:0.3em;color:var(--dim);margin:10px 0 18px}
+#loading h4{margin:8px 0 0;font-size:12px;letter-spacing:0.62em;padding-left:0.62em;font-weight:700;color:rgba(236,230,218,0.75)}#loading p{font-size:10px;letter-spacing:0.3em;color:var(--dim);margin:10px 0 18px}
 #lb{width:180px;height:2px;background:rgba(255,255,255,0.08);border-radius:2px;overflow:hidden}#lbar{height:100%;width:0;background:var(--amber);transition:width .2s}
 #dbg{position:fixed;left:12px;bottom:118px;font:10px ui-monospace,monospace;color:#cfc;pointer-events:none}
 @media (max-height:380px){#bSlow{width:56px;height:56px}#dock{padding:4px}.chip{min-width:100px;padding:4px 8px}#tabs{padding-bottom:4px;margin-bottom:4px}#bFire{width:66px;height:66px}}
 @media (orientation:portrait){#brand{display:none}.tb{padding:0 8px;font-size:9px;letter-spacing:0.08em}#btns{gap:4px}#top{flex-wrap:wrap}#dock{right:12px;bottom:calc(env(safe-area-inset-bottom) + 98px)}#ro{min-width:0}#mini{display:none}#toast{top:calc(env(safe-area-inset-top) + 222px)}#chal{top:calc(env(safe-area-inset-top) + 150px);max-width:92vw}#hint{top:calc(env(safe-area-inset-top,0px) + 230px)}}
 </style></head><body>
 <canvas id="c"></canvas>
-<div id="top"><div id="brand">SPALL<span>STORM</span></div><div id="ro" class="glass"></div><canvas id="mini" class="glass"></canvas>
+<div id="top"><div id="brand">SPALL<span>STORM</span> <em>SANDBOX</em></div><div id="ro" class="glass"></div><canvas id="mini" class="glass"></canvas>
  <div id="btns"><button id="bCam" class="tb glass">BULLET CAM</button><button id="bSound" class="tb glass">SOUND</button><button id="bChal" class="tb glass">CHALLENGES</button><button id="bShop" class="tb glass">SHOP</button><button id="bReset" class="tb glass">RESET</button></div></div>
 <div id="dock" class="glass"><div id="tabs"></div><div id="sub"></div><div id="chips"></div></div>
 <div id="act"><button id="bSlow" class="glass"><b>SLOW-MO</b><span>OFF</span></button><div class="col"><button id="bAll" class="sb glass">ALL</button><button id="bAdd" class="sb glass">+ GUN</button></div><button id="bFire">FIRE</button></div>
@@ -109,7 +109,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 </div></div></div>
 <div id="chal" class="glass"><div id="chalT"></div><button id="chRetry" class="tb">RETRY</button><button id="chExit" class="tb">EXIT</button></div>
 <div id="chalP"><div class="box glass"><button id="chalX">✕</button><h2>CHALLENGES</h2><div class="sub">Set pieces with a fixed gun and a shot limit. Stars are saved on this device.</div><div class="grid" id="chalList"></div></div></div>
-<div id="loading"><h1>SPALL<span>STORM</span></h1><p>ARMOUR PENETRATION SANDBOX</p><div id="lb"><div id="lbar"></div></div></div>
+<div id="loading"><h1>SPALL<span>STORM</span></h1><h4>SANDBOX</h4><p>ARMOUR PENETRATION SANDBOX</p><div id="lb"><div id="lbar"></div></div></div>
 <div id="dbg"></div>
 <script>
 'use strict';
