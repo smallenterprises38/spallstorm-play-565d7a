@@ -1100,7 +1100,7 @@ function extractBody(T,cells,vx,vy,va,big){if(!cells.length)return;T.dmg++;const
  g.putImageData(im,0,0);for(const i of cells){T.mat[i]=M.AIR;T.ke[i]=0;T.heat[i]=0;const x=i%w,y=(i/w)|0;T.base[i]=0;T.px[i]=0;dirty(T,x,y);}
  for(const i of cells){const x=i%w,y=(i/w)|0;for(const [a,b2] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]]){if(a>=0&&b2>=0&&a<w&&b2<T.h&&T.mat[b2*w+a])reshade(T,a,b2);}}
  BODIES.push({c,x:T.x+x0+bw/2,y:T.y+y0+bh/2,w:bw,h:bh,vx,vy,a:0,va,rest:0,big:!!big,n:cells.length,src:T,age:0});
- if(BODIES.length>90){let k=BODIES.findIndex(b=>!b.big&&b.rest>30);if(k<0)k=BODIES.findIndex(b=>!b.big);BODIES.splice(k<0?0:k,1);}}
+ if(BODIES.length>(window.BODYCAP||90)){let k=BODIES.findIndex(b=>!b.big&&b.rest>30);if(k<0)k=BODIES.findIndex(b=>!b.big);BODIES.splice(k<0?0:k,1);}}
 function updBodies(dt){for(const b of BODIES){b.age+=dt;if(b.rest>60){if(((b.age*10)|0)%20===0){const sup=supportY(b.x,b.y+2);if(sup>b.y+bodyHH(b)+3){b.rest=0;}}continue;}
   b.vy+=GFX*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.a+=b.va*dt;const hh=bodyHH(b),hw=bodyHW(b);
   let sup=1e9;for(const xx of [b.x-hw*0.7,b.x,b.x+hw*0.7]){sup=Math.min(sup,supportY(xx,b.y+hh-Math.max(2,b.vy*dt+1)));}
@@ -2123,6 +2123,204 @@ var _explode8=explode;explode=function(X,Y,b,o){const r=_explode8(X,Y,b,o);try{i
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const dx=T.x+x-X,dy=T.y+y-Y,d2=dx*dx+dy*dy;if(d2>R2*(0.75+0.25*Math.random()))continue;const i=y*T.w+x;if(T.mat[i]!==M.INT)continue;T.mat[i]=M.AIR;T.ke[i]=0;T.base[i]=shadeCell(T,x,y);T.px[i]=T.base[i];dirty(T,x,y);n++;}
   if(n)T.isl=1;}}}catch(e){}return r;};
 
+
+// ================= v9: reactive physics — structural integrity, crumbling, rubble terrain, metal deformation, blast push =================
+const NOTOSS=new Set(['steelplate','armrig','container','ship']);const STRUCT=new Set(['apartment','house','castletower','castlewall','bunker','watchtower','bridge','brickwall']);
+// ---- per-material physical properties: density, compression, tension(bending), brittleness, softness(bend) ----
+const PDEN=new Float32Array(64).fill(0.8),PCOMP=new Float32Array(64),PTENS=new Float32Array(64),PBRIT=new Float32Array(64),PSOFT=new Float32Array(64);
+(function(){const S=(k,d,c,t,b,s)=>{const m=M[k];if(m===undefined)return;PDEN[m]=d;PCOMP[m]=c;PTENS[m]=t;PBRIT[m]=b;PSOFT[m]=s;};
+ S('CONC',2.4,1.0,0.12,1.0,0);S('REBAR',7.8,1.5,4,0,0.3);S('BRICK',1.9,0.6,0.05,1.25,0);S('MORTAR',1.8,0.3,0.02,1.5,0);S('STONE',2.5,0.9,0.05,0.9,0);S('WOOD',0.6,0.45,0.6,0.55,0.05);
+ S('STEEL',7.8,2,2,0,0.35);S('SHEET',7.8,0.3,0.3,0,1);S('ALU',2.7,1,1,0,0.75);S('RHA',7.8,3,3,0,0.05);S('HHS',7.8,3,3,0,0.04);S('CAST',7.8,3,3,0,0.05);S('GUN',7.8,2,2,0,0.3);S('OLIVE',7.8,1,1,0,0.4);
+ S('GLASS',2.5,0.05,0.01,3,0);S('SAND',1.6,0.4,0,0.5,0);S('TRIM',0.9,0.05,0.05,0.4,0.6);S('PLASTIC',1,0.08,0.08,0.3,0.5);S('INT',0,0,0,0,0);S('AIR',0,0,0,0,0);if(M.SLAT!==undefined){S('SLAT',7.8,1,1,0,0.6);}})();
+// ---- rubble terrain: piles become solid ground ----
+gY=function(x){x=x|0;return x<0||x>WORLD_W?0:GH[x]-PILE[x];};
+function pileStamp(x,col){x=x|0;if(x<0||x>=WORLD_W||PILE[x]>=56)return false;const s=Math.round(GH[x]);PILE[x]++;const r=s-PILE[x]+GTOP;if(r<0)return false;GPX[r*WORLD_W+x]=col;if(x<pileDirty.a)pileDirty.a=x;if(x>pileDirty.b)pileDirty.b=x;return true;}
+function pileRelax(a,b){for(let it=0;it<3;it++)for(let x=Math.max(1,a);x<Math.min(WORLD_W-1,b);x++){for(const nx of [x-1,x+1]){if(PILE[x]>PILE[nx]+2&&PILE[nx]<56){const s=Math.round(GH[x]);const r=s-PILE[x]+GTOP;const col=r>=0?GPX[r*WORLD_W+x]:0;GPX[r*WORLD_W+x]=0;PILE[x]--;pileStamp(nx,col||hexPack('#6f6a62'));}}}}
+// bake a resting rubble body into the ground heap
+function pileDrop(x,col){x=x|0;for(let k=0;k<30;k++){const h=PILE[x]-GH[x];const l=x>0?PILE[x-1]-GH[x-1]:1e9,r=x<WORLD_W-1?PILE[x+1]-GH[x+1]:1e9;const L=l<h-1,R=r<h-1;if(!L&&!R)break;x+=L&&R?(Math.random()<0.5?-1:1):L?-1:1;}return pileStamp(x,col);}
+function bakeBody(b){const g=b.c.getContext('2d');let d;try{d=g.getImageData(0,0,b.w,b.h).data;}catch(e){return false;}const rot=Math.abs(Math.sin(b.a))>0.5;const W2=rot?b.h:b.w,H2=rot?b.w:b.h;const x0=Math.round(b.x-W2/2);
+ for(let cx=0;cx<W2;cx++){const cols=[];for(let cy=H2-1;cy>=0;cy--){const sx=rot?cy:cx,sy=rot?cx:cy;const k=(sy*b.w+sx)*4;if(d[k+3]>100)cols.push((255<<24|d[k+2]<<16|d[k+1]<<8|d[k])>>>0);}for(const c of cols)if(!pileDrop(x0+cx,c))break;}
+ pileRelax(x0-2,x0+W2+2);return true;}
+// ---- cell mover: dents, bulges, petals, bending ----
+function ownArrays(T){if(T.pc===T.P.pc)T.pc=T.pc.slice();if(T.pid===T.P.pid)T.pid=T.pid.slice();}
+const MV=[];
+function pushCells(T,list){if(!list.length)return;ownArrays(T);const w=T.w,h=T.h;const rec=[];let x0=1e9,y0=1e9,x1=-1,y1=-1;
+ for(const it of list){const i=it[0],dx=it[1],dy=it[2];const m=T.mat[i];if(!m||m===M.INT)continue;const rx=Math.round(dx),ry=Math.round(dy);if(!rx&&!ry)continue;rec.push([i,rx,ry,m,T.ke[i],T.fl[i],T.part[i],T.pid[i],T.pc[i],T.heat[i],it[3]===undefined?0:it[3]]);}
+ for(const r of rec){const i=r[0];T.mat[i]=T.P.back&&T.P.back[i]?M.INT:M.AIR;T.ke[i]=0;T.heat[i]=0;}
+ rec.sort((a,b)=>b[10]-a[10]);
+ for(const r of rec){const ox=r[0]%w,oy=(r[0]/w)|0;let nx=-1,ny=-1,j=-1;const st=Math.max(Math.abs(r[1]),Math.abs(r[2]));
+  for(let k=st;k>=0;k--){const tx=ox+Math.round(r[1]*k/st),ty=oy+Math.round(r[2]*k/st);if(tx<0||ty<0||tx>=w||ty>=h)continue;const jj=ty*w+tx;if(!isSolid[T.mat[jj]]){j=jj;nx=tx;ny=ty;break;}}
+  if(j<0){for(const [ax,ay] of [[0,-1],[-1,0],[1,0],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]]){const tx=ox+ax,ty=oy+ay;if(tx<0||ty<0||tx>=w||ty>=h)continue;const jj=ty*w+tx;if(!isSolid[T.mat[jj]]){j=jj;nx=tx;ny=ty;break;}}}
+  if(j<0){MV.lost=(MV.lost||0)+1;continue;}T.mat[j]=r[3];T.ke[j]=r[4];T.fl[j]=r[5];T.part[j]=r[6];T.pid[j]=r[7];T.pc[j]=r[8];T.heat[j]=r[9];
+  if(nx<x0)x0=nx;if(nx>x1)x1=nx;if(ny<y0)y0=ny;if(ny>y1)y1=ny;if(ox<x0)x0=ox;if(ox>x1)x1=ox;if(oy<y0)y0=oy;if(oy>y1)y1=oy;}
+ for(let y=Math.max(0,y0-1);y<=Math.min(h-1,y1+1);y++)for(let x=Math.max(0,x0-1);x<=Math.min(w-1,x1+1);x++){const i=y*w+x;if(T.mat[i])reshade(T,x,y);else{T.base[i]=0;T.px[i]=0;dirty(T,x,y);}}
+ T.dmg++;}
+const SCUFF=hexPack('#c9ced3');
+function dent(T,X,Y,ux,uy,r,D){const cx=X-T.x,cy=Y-T.y;const L=[];const R=r+D+1;
+ for(let y=Math.floor(cy-R);y<=cy+R;y++)for(let x=Math.floor(cx-R);x<=cx+R;x++){if(x<0||y<0||x>=T.w||y>=T.h)continue;const i=y*T.w+x;const m=T.mat[i];if(!isSolid[m]||!MATS[m].metal)continue;
+  const dx=x+0.5-cx,dy=y+0.5-cy;const along=dx*ux+dy*uy,perp=Math.abs(dx*uy-dy*ux);if(along<-2||perp>r)continue;const s=D*(1-(perp/r)*(perp/r));if(s<0.5)continue;L.push([i,ux*s,uy*s,along]);}
+ pushCells(T,L);
+ // fresh-metal scuff ring on the dish rim
+ for(let k=0;k<10;k++){const a=Math.random()*6.283,x=Math.round(cx+Math.cos(a)*r*0.8),y=Math.round(cy+Math.sin(a)*r*0.8);if(x<0||y<0||x>=T.w||y>=T.h)continue;const i=y*T.w+x;if(isSolid[T.mat[i]]&&MATS[T.mat[i]].metal){T.px[i]=SCUFF;dirty(T,x,y);}}}
+function petals(T,X,Y,ux,uy,r,D){const cx=X-T.x,cy=Y-T.y;const L=[];const n=3+((Math.random()*3)|0),ph=Math.random()*6.283;const R=r+2.5;
+ for(let y=Math.floor(cy-R);y<=cy+R;y++)for(let x=Math.floor(cx-R);x<=cx+R;x++){if(x<0||y<0||x>=T.w||y>=T.h)continue;const i=y*T.w+x;const m=T.mat[i];if(!isSolid[m]||!MATS[m].metal||PSOFT[m]<0.04)continue;
+  const dx=x+0.5-cx,dy=y+0.5-cy;const along=dx*ux+dy*uy;if(along<-3)continue;const d=Math.hypot(dx,dy);if(d>R)continue;const a=Math.atan2(dy,dx);const lobe=Math.max(0,Math.cos((a+ph)*n));if(lobe<0.3)continue;
+  const s=D*lobe*(1-d/R*0.4);const rx=dx/(d+0.01),ry=dy/(d+0.01);L.push([i,ux*s+rx*s*0.6,uy*s+ry*s*0.6,along+d]);}
+ pushCells(T,L);}
+function bendField(T,X,Y,R,amt){const cx=X-T.x,cy=Y-T.y;const L=[];const x0=Math.max(0,Math.floor(cx-R)),x1=Math.min(T.w-1,Math.ceil(cx+R)),y0=Math.max(0,Math.floor(cy-R)),y1=Math.min(T.h-1,Math.ceil(cy+R));
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*T.w+x;const m=T.mat[i];if(!isSolid[m])continue;const s0=PSOFT[m];if(s0<0.03)continue;const dx=x+0.5-cx,dy=y+0.5-cy,d=Math.hypot(dx,dy);if(d>R)continue;const q=1-d/R;const s=Math.min(12,amt*s0*q*q);if(s<0.6)continue;L.push([i,dx/(d+0.01)*s,dy/(d+0.01)*s,d]);}
+ if(L.length>6)pushCells(T,L);return L.length;}
+// ---- hooks: non-penetrating hits dent, exits petal, entries dish ----
+var _stopIn9=stopIn;stopIn=function(p,T,ux,uy){const r=_stopIn9(p,T,ux,uy);if(STRUCT.has(T.key)){if(p.cal>=40&&p.kind==='ke'){brittleShatter(p.x,p.y,clamp(p.cal/4,12,34),14);dustBurst(p.x,p.y,10);}return r;}try{if(!(p.w.rod||p.w.rail)){const rr=clamp(p.cal/5,2.5,10),D=clamp(p.cal/7,1.5,6)*(p.w.small?0.6:1);dent(T,p.x-ux*2,p.y-uy*2,ux,uy,rr,D);}}catch(e){}return r;};
+var _onExit9=onExit;onExit=function(p,T,ux,uy){const x=p.x,y=p.y;_onExit9(p,T,ux,uy);try{if(p.cal>=7){const j=tIdx(T,x-ux*2,y-uy*2);const m=j>=0?T.mat[j]:0;petals(T,x-ux*1.5,y-uy*1.5,ux,uy,clamp(p.cal/14,1.5,7),clamp(p.cal/20,1.5,5));}}catch(e){}};
+// ---- materials & sounds ----
+SREC.crumble=[1.4,3,(H)=>{H.drive(1.6);H.N(0,1.2,'lowpass',R_(380,520),120,0.8,0.9,0.05);H.N(0,0.9,'bandpass',R_(900,1400),500,1,0.35,0.03);for(let k=0;k<7;k++)H.N(Math.random()*1.0,0.06,'bandpass',R_(1800,3200),900,1.2,0.35);H.O(0,0.5,'sine',60,35,0.5);}];
+SREC.creak=[1.1,3,(H)=>{H.O(0,1.0,'sawtooth',R_(180,240),R_(120,170),0.25,0.03);H.N(0,0.9,'bandpass',R_(600,900),400,4,0.25,0.1);}];
+SREC.groan=[1.6,3,(H)=>{H.O(0,1.5,'sawtooth',R_(70,95),R_(45,60),0.35,0.1);H.O(0.05,1.4,'sine',R_(140,180),R_(90,120),0.3,0.1);H.N(0,1.4,'bandpass',R_(300,500),200,6,0.2,0.2);}];
+SREC.collapse=[2.6,2,(H)=>{H.drive(2);H.N(0,2.4,'lowpass',300,70,0.8,1.1,0.08);H.O(0,1.6,'sine',48,26,0.9);for(let k=0;k<12;k++)H.N(Math.random()*2,0.08,'bandpass',R_(1200,2600),700,1.2,0.4);}];
+Object.assign(SVOL,{crumble:0.8,creak:0.45,groan:0.55,collapse:1});Object.assign(SGAP,{crumble:0.25,creak:0.3,groan:0.4,collapse:0.8});Object.assign(SMAX,{crumble:3,creak:2,groan:2,collapse:1});
+// ---- rubble bodies (chunks) ----
+var RUBN=0;window.BODYCAP=180;
+function rubBody(T,cells,vx,vy,va){if(cells.length<3)return;const n0=BODIES.length;extractBody(T,cells,vx,vy,va,cells.length>600);const b=BODIES[BODIES.length-1];if(b&&BODIES.length>n0){b.rub=1;}
+ // keep the body count sane: bake the oldest resting rubble first
+ while(BODIES.length>170){let k=BODIES.findIndex(q=>q.rub&&q.rest>8);if(k<0)k=BODIES.findIndex(q=>q.rub);if(k<0)break;const q=BODIES[k];if(q.rest>8)bakeBody(q);BODIES.splice(k,1);}}
+// voronoi fracture of a cell list into chunks of size ~S
+function fracture(T,cells,S){const w=T.w;const G=new Map();const seed=(gx,gy)=>{const k=gx*100003+gy;let s=G.get(k);if(!s){const h=h2(gx*7+T.x,gy*13+3);const h3=h2(gx*3+11,gy*5+T.y);s=[(gx+0.15+0.7*h)*S,(gy+0.15+0.7*h3)*S,k];G.set(k,s);}return s;};
+ const groups=new Map();for(const i of cells){const x=i%w,y=(i/w)|0;const gx=Math.floor(x/S),gy=Math.floor(y/S);let best=null,bd=1e9;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const s=seed(gx+a,gy+b);const d=(s[0]-x)*(s[0]-x)+(s[1]-y)*(s[1]-y)*1.3;if(d<bd){bd=d;best=s;}}
+  let g=groups.get(best[2]);if(!g){g=[];groups.set(best[2],g);}g.push(i);}return [...groups.values()];}
+const RUBQ=[];function BIGN(){let n=0;for(const b of BODIES)if(b.whole)n++;return n;}
+// break a falling section into voronoi chunks when it hits something
+function shatterBody(b,vy){const g=b.c.getContext('2d');let im;try{im=g.getImageData(0,0,b.w,b.h);}catch(e){return;}const u=new Uint32Array(im.data.buffer);const S=b.shat||16;const w=b.w,h=b.h;
+ const cw=Math.ceil(w/S)+1,ch=Math.ceil(h/S)+1;const sx=new Float32Array(cw*ch),sy=new Float32Array(cw*ch);for(let j=0;j<ch;j++)for(let i=0;i<cw;i++){const k=j*cw+i;sx[k]=(i+0.15+0.7*Math.random())*S;sy[k]=(j+0.15+0.7*Math.random())*S;}
+ const own=new Int32Array(w*h).fill(-1);const box=new Map();
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=y*w+x;if((u[p]>>>24)<100)continue;const gi=Math.floor(x/S),gj=Math.floor(y/S);let best=-1,bd=1e9;for(let a=-1;a<=1;a++)for(let c=-1;c<=1;c++){const i=gi+a,j=gj+c;if(i<0||j<0||i>=cw||j>=ch)continue;const k=j*cw+i;const d=(sx[k]-x)**2+(sy[k]-y)**2;if(d<bd){bd=d;best=k;}}
+  own[p]=best;let bb=box.get(best);if(!bb){bb=[x,y,x,y,0];box.set(best,bb);}if(x<bb[0])bb[0]=x;if(x>bb[2])bb[2]=x;if(y<bb[1])bb[1]=y;if(y>bb[3])bb[3]=y;bb[4]++;}
+ const ca=Math.cos(b.a),sa=Math.sin(b.a);const out=[];
+ for(const [k,bb] of box){const bw=bb[2]-bb[0]+1,bh=bb[3]-bb[1]+1;if(bb[4]<10){if(Math.random()<0.3){const ox=(bb[0]+bb[2])/2-w/2,oy=(bb[1]+bb[3])/2-h/2;dustP(b.x+ox*ca-oy*sa,b.y+ox*sa+oy*ca,rnd(-40,40),-rnd(10,50),rnd(1,2),rnd(3,6));}continue;}
+  const c=document.createElement('canvas');c.width=bw;c.height=bh;const gg=c.getContext('2d');const m2=gg.createImageData(bw,bh);const u2=new Uint32Array(m2.data.buffer);for(let y=bb[1];y<=bb[3];y++)for(let x=bb[0];x<=bb[2];x++){const p=y*w+x;if(own[p]===k)u2[(y-bb[1])*bw+(x-bb[0])]=u[p];}gg.putImageData(m2,0,0);
+  const ox=(bb[0]+bb[2]+1)/2-w/2,oy=(bb[1]+bb[3]+1)/2-h/2;const spread=Math.min(260,vy*0.5);out.push({c,x:b.x+ox*ca-oy*sa,y:b.y+ox*sa+oy*ca,w:bw,h:bh,vx:b.vx+ox/(w/2+1)*spread*rnd(0.4,1)+rnd(-30,30),vy:-Math.abs(vy)*rnd(0.05,0.3)-(oy<0?rnd(20,80):0),a:b.a,va:rnd(-3,3)*(spread/200),rest:0,big:false,n:bb[4],src:b.src,age:0,rub:1});}
+ return out;}// queued chunk groups to extract, spread over frames
+// ---- structural integrity ----
+const CS=8;
+function structAnalyze(T){const w=T.w,h=T.h,cw=Math.ceil(w/CS),ch=Math.ceil(h/CS),N=cw*ch;let A=T.sA;if(!A||A.cw!==cw){A=T.sA={cw,ch,sol:new Uint16Array(N),mass:new Float32Array(N),comp:new Float32Array(N),tens:new Float32Array(N),L:new Float32Array(N),U:new Float32Array(N),Uc:new Float32Array(N),stl:new Uint16Array(N),pres:new Uint8Array(N),span:new Uint8Array(N),dir:new Int8Array(N)};}A.span.fill(0);A.dir.fill(0);
+ const {sol,mass,comp,tens,L,U,Uc,stl,pres}=A;sol.fill(0);mass.fill(0);comp.fill(0);tens.fill(0);L.fill(0);U.fill(0);Uc.fill(0);stl.fill(0);
+ const mat=T.mat;for(let y=0;y<h;y++){const cy=(y/CS)|0;for(let x=0;x<w;x++){const m=mat[y*w+x];if(!m||!isSolid[m])continue;const c=cy*cw+((x/CS)|0);mass[c]+=PDEN[m];const k=PCOMP[m];if(k>0){sol[c]++;comp[c]+=k;tens[c]+=PTENS[m];if(m===M.STEEL||m===M.REBAR)stl[c]++;}}}
+ // resting rubble adds load
+ for(const b of BODIES){if(b.rest<3||!b.rub)continue;const bx=b.x-T.x,by=b.y+bodyHH(b)+2-T.y;if(bx<0||bx>=w||by<0||by>=h)continue;const c=((by/CS)|0)*cw+((bx/CS)|0);mass[c]+=b.n*1.6;}
+ const thr=CS*CS*0.22;for(let c=0;c<N;c++)pres[c]=sol[c]>=thr?1:0;if(!A.gnd||A.gnd.length!==N)A.gnd=new Uint8Array(N);const gnd=A.gnd;gnd.fill(0);
+ // non-structural mass drops to the first structural chunk below
+ for(let cx=0;cx<cw;cx++){let carry=0;for(let cy=0;cy<ch;cy++){const c=cy*cw+cx;if(!pres[c]){carry+=mass[c];mass[c]=0;}else if(carry){mass[c]+=carry;carry=0;}}}
+ const ground=cy=>cy===ch-1;const sup=new Uint8Array(cw);
+ for(let cy=0;cy<ch;cy++){const row=cy*cw;
+  for(let cx=0;cx<cw;cx++){const c=row+cx;if(!pres[c])continue;L[c]+=mass[c];}
+  // supported = structural chunk directly below (or ground row)
+  for(let cx=0;cx<cw;cx++){const c=row+cx;sup[cx]=pres[c]&&(ground(cy)||pres[c+cw])?1:0;}
+  // horizontal transfer of unsupported chunks to nearest supports within the contiguous segment
+  let s0=0;while(s0<cw){if(!pres[row+s0]){s0++;continue;}let s1=s0;while(s1+1<cw&&pres[row+s1+1])s1++;
+   for(let cx=s0;cx<=s1;cx++){const c=row+cx;if(sup[cx])continue;let dl=-1,dr=-1;for(let k=cx-1;k>=s0;k--)if(sup[k]){dl=cx-k;break;}for(let k=cx+1;k<=s1;k++)if(sup[k]){dr=k-cx;break;}
+    const cap=Math.max(0.5,tens[c])*14+comp[c]*0.4;let Mo;
+    if(dl>0&&dr>0){Mo=L[c]*(dl*dr)/(dl+dr)*1.0;const fl=dr/(dl+dr);L[row+cx-dl]+=L[c]*fl;L[row+cx+dr]+=L[c]*(1-fl);}
+    else if(dl>0){Mo=L[c]*dl;L[row+cx-dl]+=L[c];}else if(dr>0){Mo=L[c]*dr;L[row+cx+dr]+=L[c];}else{Mo=0;}
+    U[c]=Mo/cap;A.span[c]=(dl>0&&dr>0)?0:Math.max(dl,dr);A.dir[c]=(dl>0&&dr>0)?0:dl>0?-1:dr>0?1:0;L[c]=0;}
+   s0=s1+1;}
+  // supported chunks pass their load down and are checked in compression
+  for(let cx=0;cx<cw;cx++){const c=row+cx;if(!sup[cx])continue;Uc[c]=L[c]/(comp[c]*20+1);if(!ground(cy))L[c+cw]+=L[c];}}
+ const dir=A.dir;for(let cy=ch-1;cy>=0;cy--)for(let cx=0;cx<cw;cx++){const c=cy*cw+cx;gnd[c]=pres[c]&&(dir[c]!==0||(cy<ch-1&&pres[c+cw]&&gnd[c+cw]===1))?1:0;}
+ return A;}
+function structTick(T,dt){T.sT=(T.sT||0)+dt;if(T.sT<0.14)return;if(T.sDmg===T.dmg&&!(T.sPend&&T.sPend.length))return;T.sT=0;T.sDmg=T.dmg;const A=structAnalyze(T);const N=A.cw*A.ch;
+ if(!T.sU0){T.sU0=A.U.slice();T.sUc0=A.Uc.slice();const pct=(arr,q)=>{const v=[];for(let c=0;c<N;c++)if(arr[c]>0)v.push(arr[c]);v.sort((a,b)=>a-b);return v.length?v[Math.min(v.length-1,(v.length*q)|0)]:1;};T.sMax=Math.max(1,pct(A.U,0.8)*STRK.u);T.sMaxC=Math.max(0.05,pct(A.Uc,0.9)*STRK.c);let t0=0;for(let c=0;c<N;c++)t0+=A.sol[c];T.sTot0=t0;return;}
+ let tot=0;for(let c=0;c<N;c++)tot+=A.sol[c];if(!T.sTot0)T.sTot0=tot;const wk=clamp(tot/T.sTot0/0.5,0.35,1);if(!T.topple&&tot/T.sTot0<0.55){let x0=1e9,x1=-1,y0=1e9,sx=0,n=0;for(let c=0;c<N;c++)if(A.pres[c]){const cy=(c/A.cw)|0;if(cy<y0)y0=cy;}const ht=A.ch-y0,ym=y0+ht*0.5;for(let c=0;c<N;c++)if(A.pres[c]){const cx=c%A.cw,cy=(c/A.cw)|0;if(cy>ym)continue;if(cx<x0)x0=cx;if(cx>x1)x1=cx;sx+=cx;n++;}const wd=x1-x0+1;STRDBG.tp=[+(tot/T.sTot0).toFixed(2),wd,ht];if(n&&ht>wd*1.6){T.topple={t:0.7,side:(sx/n<A.cw/2)?-1:1};SND.play('groan',0.9);SND.play('creak',0.7);}}const cand=[];for(let c=0;c<N;c++){if(!A.pres[c])continue;const lim=Math.max(T.sU0[c]*STRK.ul,T.sMax)*wk,limc=Math.max(T.sUc0[c]*STRK.cl,T.sMaxC)*wk;const r=Math.max(A.U[c]/lim,A.Uc[c]/limc);if(r>STRDBG.mx)STRDBG.mx=r;if(A.span&&A.span[c]>STRK.span)cand.push([c,1.5]);else if(r>1)cand.push([c,r]);}STRDBG.top=cand.slice().sort((a,b)=>b[1]-a[1]).slice(0,4).map(q=>q[1].toFixed(2));
+ STRDBG.last=STRDBG.mx;STRDBG.mx=0;if(!cand.length)return;cand.sort((a,b)=>b[1]-a[1]);T.sPend=T.sPend||[];
+ for(const [c,r] of cand.slice(0,5)){if(T.sPend.some(q=>q.c===c))continue;T.sPend.push({c,t:clamp(0.55/r,0.12,0.5),steel:A.stl[c]>A.sol[c]*0.4,bend:0,dir:A.dir[c]});
+  const x=T.x+(c%A.cw)*CS+4,y=T.y+((c/A.cw)|0)*CS+4;crackMark(T,c);if(Math.random()<0.5)SND.play(A.stl[c]>A.sol[c]*0.4?'groan':(T.key==='watchtower'?'creak':'crack'),0.5);}}
+function crackMark(T,c){const A=T.sA,x0=(c%A.cw)*CS,y0=((c/A.cw)|0)*CS;let x=x0+((Math.random()*CS)|0),y=y0;const dk=hexPack('#2a2622');for(let k=0;k<CS*2;k++){x+=Math.random()<0.5?-1:1;y+=Math.random()<0.75?1:0;if(x<0||y<0||x>=T.w||y>=T.h)break;const i=y*T.w+x;if(isSolid[T.mat[i]]&&PBRIT[T.mat[i]]>0){T.px[i]=dk;dirty(T,x,y);}}}
+function structFail(T,q){const A=T.sA;if(!A)return;const c=q.c,x0=(c%A.cw)*CS,y0=((c/A.cw)|0)*CS;const w=T.w;
+ if(q.steel&&q.bend<3){q.bend++;const L=[];for(let y=Math.max(0,y0-CS);y<Math.min(T.h,y0+CS*2);y++)for(let x=Math.max(0,x0-CS);x<Math.min(w,x0+CS*2);x++){const i=y*w+x;if(isSolid[T.mat[i]]&&PSOFT[T.mat[i]]>0.1){const dxc=Math.abs(x-x0-CS/2)/(CS*1.5);L.push([i,0,2*(1-dxc),y]);}}pushCells(T,L);SND.play('groan',0.7);return false;}
+ if(q.dir){const xc=q.dir<0?x0:x0+CS-2;let air=0;const ccx=c%A.cw;let ytop=y0;for(let cy=((c/A.cw)|0)-1;cy>=0;cy--){const cc=cy*A.cw+ccx;if(A.gnd[cc])ytop=cy*CS;else if(A.pres[cc]||cy*CS<ytop-CS*3)break;}
+ for(let y=Math.min(T.h-1,y0+CS-1);y>=ytop;y--){let any=0;for(let x=xc;x<xc+2;x++){if(x<0||x>=w)continue;const i=y*w+x;const m=T.mat[i];if(m===M.INT){T.mat[i]=M.AIR;T.base[i]=0;T.px[i]=0;dirty(T,x,y);continue;}if(!isSolid[m])continue;any=1;if(Math.random()<0.25)debris(T.x+x,T.y+y,rnd(-30,30),rnd(-20,20),T.base[i]);removeCell(T,i,true);}
+  if(!any){if(++air>CS*3)break;}else air=0;}for(let y=0;y<Math.min(T.h,y0+CS+1);y++)for(let x=xc-1;x<xc+3;x++)reshade(T,x,y);T.isl=1;STR.fails++;STR.shear++;T.sLean=-q.dir;SND.play('crack',0.9);return true;}
+ const cells=[];for(let y=y0;y<Math.min(T.h,y0+CS);y++)for(let x=x0;x<Math.min(w,x0+CS);x++){const i=y*w+x;const m=T.mat[i];if(!m||!isSolid[m])continue;if(m===M.REBAR){continue;}if(PCOMP[m]>0||PBRIT[m]>0)cells.push(i);}
+ for(const i of cells){const x=i%w,y=(i/w)|0;if(Math.random()<0.18)debris(T.x+x,T.y+y,rnd(-50,50),rnd(-40,20),T.base[i]);else if(Math.random()<0.06)dustP(T.x+x,T.y+y,rnd(-30,30),rnd(-20,10),rnd(0.8,1.6),rnd(3,6));removeCell(T,i,true);}
+ // rebar left exposed: bend it down a little
+ const rb=[];for(let y=y0;y<Math.min(T.h,y0+CS);y++)for(let x=x0;x<Math.min(w,x0+CS);x++){const i=y*w+x;if(T.mat[i]===M.REBAR)rb.push([i,0,rnd(0,2),y]);}if(rb.length)pushCells(T,rb);
+ for(let y=y0-1;y<=y0+CS;y++)for(let x=x0-1;x<=x0+CS;x++)reshade(T,x,y);T.isl=1;STR.fails++;return true;}
+const STRK={u:1.8,c:1.8,ul:1.7,cl:2,span:7};const STRDBG={mx:0};const STR={shear:0,fails:0,collapses:0,lastSnd:0};
+// structural island detach: any unsupported piece falls, fractured into chunks
+function structReach(T){const w=T.w,h=T.h,N=w*h,mat=T.mat,lab=new Uint8Array(N),st=new Int32Array(N);let sp=0;const C=m=>isSolid[m]===1;const y0=h-2;
+ for(let y=y0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(C(mat[i])){lab[i]=1;st[sp++]=i;}}
+ while(sp){const i=st[--sp],x=i%w;let j;if(x>0&&!lab[j=i-1]&&C(mat[j])){lab[j]=1;st[sp++]=j;}if(x<w-1&&!lab[j=i+1]&&C(mat[j])){lab[j]=1;st[sp++]=j;}if(i>=w&&!lab[j=i-w]&&C(mat[j])){lab[j]=1;st[sp++]=j;}if(i+w<N&&!lab[j=i+w]&&C(mat[j])){lab[j]=1;st[sp++]=j;}}return lab;}
+function structDetach(T){const lab=structReach(T);const w=T.w,h=T.h,N=w*h;let fell=0;const st=[];
+ for(let s=0;s<N;s++){if(lab[s]||!isSolid[T.mat[s]])continue;const cells=[];lab[s]=2;st.push(s);while(st.length){const i=st.pop();cells.push(i);const x=i%w;for(const j of [x>0?i-1:-1,x<w-1?i+1:-1,i-w,i+w]){if(j<0||j>=N||lab[j]||!isSolid[T.mat[j]])continue;lab[j]=2;st.push(j);}}
+  if(cells.length<24){for(const i of cells){if(Math.random()<0.6)debris(T.x+i%w,T.y+((i/w)|0),rnd(-40,40),rnd(-50,0),T.base[i]);removeCell(T,i,true);}continue;}
+  fell+=cells.length;if(cells.length>350&&BIGN()<6){const n0=BODIES.length;let sx=0;for(let k=0;k<cells.length;k+=9)sx+=cells[k]%T.w;sx/=Math.ceil(cells.length/9);const side=T.sLean||(sx<T.w/2?-1:1);const tp=T.topple&&T.topple.t<=0&&!T.topple.done;if(tp)T.topple.done=1;extractBody(T,cells,side*(tp?50:rnd(4,14)),tp?-20:0,side*(tp?0.7:rnd(0.15,0.4)),true);if(BODIES.length>n0){const b=BODIES[BODIES.length-1];if(tp)b.topl=1;b.rub=1;b.shat=cells.length>6000?22:16;b.big=false;b.whole=1;}continue;}let br=0,wd=0;for(let k=0;k<cells.length;k+=7){const m=T.mat[cells[k]];if(m===M.BRICK||m===M.MORTAR)br++;else if(m===M.WOOD)wd++;}const S=cells.length<400?14:(br>wd?16:wd>br?24:20);
+  const groups=fracture(T,cells,S);const vx=rnd(-12,12);for(const g of groups)RUBQ.push({T,g,vx:vx+rnd(-8,8),vy:rnd(-10,10),va:rnd(-0.6,0.6)});}
+ // background walls that lost their frame disappear (sky shows through)
+ if(fell){clearOrphanInt(T,lab);if(fell>1500){if(performance.now()-STR.lastSnd>900){STR.lastSnd=performance.now();SND.play(fell>12000?'collapse':'crumble',Math.min(1,0.5+fell/20000));}STR.collapses++;addShake(Math.min(12,fell/2500));haptic(fell>8000?'heavy':'medium');}}}
+function clearOrphanInt(T,lab){const w=T.w,h=T.h;const colSup=new Uint8Array(w);const kill=[];
+ for(let y=h-1;y>=0;y--){let last=-1;const row=y*w;const lf=new Int32Array(w);for(let x=0;x<w;x++){const i=row+x;if(lab[i]===1&&isSolid[T.mat[i]]){last=x;colSup[x]=1;}lf[x]=last;}
+  let nx=-1;for(let x=w-1;x>=0;x--){const i=row+x;if(lab[i]===1&&isSolid[T.mat[i]])nx=x;if(T.mat[i]===M.INT&&(lf[x]<0||nx<0||!colSup[x]||nx-lf[x]>260))kill.push(i);}}
+ for(const i of kill){const x=i%w,y=(i/w)|0;if(Math.random()<0.02)dustP(T.x+x,T.y+y,rnd(-20,20),rnd(-10,20),rnd(0.8,1.4),rnd(3,5));T.mat[i]=M.AIR;T.base[i]=0;T.px[i]=0;dirty(T,x,y);}}
+var _detach9=detachIslands;detachIslands=function(T){if(STRUCT.has(T.key))return structDetach(T);return _detach9(T);};
+function brittleShatter(X,Y,Rb,bp){let made=0;
+  for(const T of targets){if(!STRUCT.has(T.key)||T.x>X+Rb||T.x+T.w<X-Rb||T.y>Y+Rb||T.y+T.h<Y-Rb)continue;const cx=X-T.x,cy=Y-T.y,w=T.w;const rim=[];
+   const x0=Math.max(0,Math.floor(cx-Rb)),x1=Math.min(w-1,Math.ceil(cx+Rb)),y0=Math.max(0,Math.floor(cy-Rb)),y1=Math.min(T.h-1,Math.ceil(cy+Rb));
+   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*w+x;const m=T.mat[i];if(!m)continue;const dx=x+0.5-cx,dy=y+0.5-cy,d=Math.hypot(dx,dy)/Rb;if(d>1)continue;
+    if(m===M.INT){if(d<0.9){T.mat[i]=M.AIR;T.base[i]=0;T.px[i]=0;dirty(T,x,y);}continue;}const br=PBRIT[m];if(br<=0)continue;
+    const p=Math.pow(1-d,0.6)*Math.min(1,br*0.85)*(0.85+0.3*h2(x,y));if(Math.random()>p*1.15)continue;if(d>0.45&&m!==M.GLASS)rim.push(i);else{if(Math.random()<0.1)debris(T.x+x,T.y+y,dx*6,dy*6-60,T.base[i]);else if(Math.random()<0.04)dustP(T.x+x,T.y+y,dx*2,dy*2-20,rnd(1,2),rnd(4,7));removeCell(T,i,true);}}
+   if(rim.length){const groups=fracture(T,rim,7);for(const g of groups){if(made<12&&g.length>6){const gi=g[0];const gx=gi%w,gy=(gi/w)|0;const dx=gx-cx,dy=gy-cy,d=Math.hypot(dx,dy)+1;const v=rnd(70,200)*clamp(bp/30,0.5,1.5);rubBody(T,g,dx/d*v,dy/d*v*0.6-rnd(30,90),rnd(-6,6));made++;}else{for(const i of g){if(Math.random()<0.25)debris(T.x+i%w,T.y+((i/w)|0),rnd(-120,120),rnd(-180,0),T.base[i]);removeCell(T,i,true);}}}}
+   for(let y=y0;y<=y1;y+=1)for(let x=x0;x<=x1;x+=1){const i=y*w+x;if(T.mat[i])reshade(T,x,y);}T.isl=1;
+   // crack ring beyond the hole
+   const dk=hexPack('#2a2622');for(let k=0;k<Math.min(14,Rb/3);k++){const a=Math.random()*6.283;let x=cx+Math.cos(a)*Rb*0.95,y=cy+Math.sin(a)*Rb*0.95;for(let s=0;s<Rb*0.6;s++){x+=Math.cos(a)+rnd(-0.6,0.6);y+=Math.sin(a)+rnd(-0.6,0.6);const xi=x|0,yi=y|0;if(xi<0||yi<0||xi>=w||yi>=T.h)break;const i=yi*w+xi;if(PBRIT[T.mat[i]]>0){T.px[i]=dk;dirty(T,xi,yi);}}}
+   if(Rb>30)SND.play('crumble',Math.min(1,Rb/90));}}
+function dustBurst(x,y,n){for(let k=0;k<n;k++)dustP(x+rnd(-6,6),y+rnd(-6,6),rnd(-70,70),rnd(-70,30),rnd(1.2,2.4),rnd(5,9));}
+// ---- blast: brittle shatter for structures, sheet bending + push for everything else ----
+var _explode9=explode;explode=function(X,Y,b,o){o=o||{};const R=b.R/24*PPM,bp=b.bp;
+ // brittle shatter (before the normal blast so chunks fly)
+ if(bp>=8&&!o.internal){const Rb=R*clamp(bp/34,0.3,1.25)*0.8;brittleShatter(X,Y,Rb,bp);}
+ if(bp>=5&&!o.internal){for(const T of targets){if(STRUCT.has(T.key))continue;const ex=clamp(X,T.x,T.x+T.w),ey=clamp(Y,T.y,T.y+T.h);const d=Math.hypot(ex-X,ey-Y);if(d<R*1.1)bendField(T,X,Y,R*1.1,bp*0.5);}}
+ const r=_explode9(X,Y,b,o);
+ // blast pressure: bend thin metal, shove and toss loose objects
+ if(bp>=5&&!o.internal){for(const T of targets.slice()){if(STRUCT.has(T.key))continue;const ex=clamp(X,T.x,T.x+T.w),ey=clamp(Y,T.y,T.y+T.h);const d=Math.hypot(ex-X,ey-Y);const Rp=R*1.3;if(d>Rp)continue;const q=1-d/Rp;
+   const cells=T.P.solid0||T.w*T.h*0.5;const imp=bp*q*q*380/Math.sqrt(cells);const cx=T.x+T.w/2,cy=T.y+T.h/2;const dx=cx-X,dy=cy-Y,dd=Math.hypot(dx,dy)+1;
+   if(imp>60&&!T.held&&cells<60000&&!NOTOSS.has(T.key)&&dy/dd<0.5){T.fling={vx:clamp(dx/dd*imp*1.2,-700,700),acc:0};T.fall=1;T.vy=clamp(-Math.abs(imp)*0.9+dy/dd*imp*0.2,-900,200);T.fy=T.y;moveT(T,0,-1);}
+   else if(imp>6)T.kx=clamp((T.kx||0)+(dx>=0?1:-1)*Math.min(4,imp/12),-4,4);}}
+ return r;};
+// ---- heavy KE rounds into brittle structure: bigger holes and a rubble cone ----
+var _onEnter9=onEnter;onEnter=function(p,T,i,x,y,ux,uy){if(STRUCT.has(T.key)&&p.cal>=20&&p.kind==='ke'&&(p.cone9=(p.cone9||0)+1)<=3){const m=T.mat[i];if(PBRIT[m]>0){const rr=clamp(p.cal/30,1.5,4.5)*(p.cone9===1?1.4:1);const cx=x-T.x,cy=y-T.y;const out=[];
+  for(let yy=Math.floor(cy-rr*2);yy<=cy+rr*2;yy++)for(let xx=Math.floor(cx-rr*2);xx<=cx+rr*2;xx++){if(xx<0||yy<0||xx>=T.w||yy>=T.h)continue;const j=yy*T.w+xx;const mm=T.mat[j];if(!PBRIT[mm])continue;const dx=xx-cx,dy=yy-cy;const along=dx*ux+dy*uy,perp=Math.abs(dx*uy-dy*ux);if(along<-1||along>rr*3||perp>rr*(0.6+along/rr*0.35))continue;out.push(j);}
+  for(const j of out){if(Math.random()<0.3)debris(T.x+j%T.w,T.y+((j/T.w)|0),ux*rnd(80,300)+rnd(-80,80),uy*rnd(80,300)-rnd(20,120),T.base[j]);removeCell(T,j,true);}for(const j of out)reshade(T,j%T.w,(j/T.w)|0);T.isl=1;p.pen*=0.5;if(p.penIn)p.penIn=Math.max(p.pen,p.penIn*0.5);}}
+ const mt=MATS[T.mat[i]],wasIn=!!p.inside;const res=_onEnter9(p,T,i,x,y,ux,uy);
+ if(mt&&mt.metal&&!wasIn&&p.kind==='ke'&&!STRUCT.has(T.key)){try{if(p.dead&&p.w.small)dent(T,x+ux,y+uy,ux,uy,clamp(p.cal/3,2,6),clamp(p.cal/5,1.5,4));else if(!p.dead&&p.cal>=12)dent(T,x,y,ux,uy,clamp(p.cal/12,1.5,5),1);}catch(e){}}
+ return res;};
+function crushAt(T,X,Y,hw,E){const cx=X-T.x,cy=Y-T.y;const dep=clamp(E*0.5,2,26);for(let y=Math.floor(cy);y<cy+dep;y++)for(let x=Math.floor(cx-hw);x<cx+hw;x++){if(x<0||y<0||x>=T.w||y>=T.h)continue;const i=y*T.w+x;const m=T.mat[i];if(m===M.INT){T.mat[i]=M.AIR;T.base[i]=0;T.px[i]=0;dirty(T,x,y);continue;}if(!PBRIT[m]&&m!==M.WOOD)continue;if(Math.random()<0.7){if(Math.random()<0.08)debris(T.x+x,T.y+y,rnd(-90,90),-rnd(30,120),T.base[i]);removeCell(T,i,true);}}
+ for(let y=Math.floor(cy)-1;y<cy+dep+1;y++)for(let x=Math.floor(cx-hw)-1;x<cx+hw+1;x++)reshade(T,x,y);T.isl=1;T.dmg++;}
+// ---- frame step: structure analysis, pending failures, rubble queue, pancake impacts, baking ----
+function wholeCheck(dt){const add=[];for(const b of BODIES){if(!b.whole||b.dead9)continue;const hh=bodyHH(b),hw=bodyHW(b);if(b.topl&&b.age<1.6&&b.y+hh<gY(b.x)-6){b.va=b.va*0.98+Math.sign(b.va)*dt*1.2;continue;}let sup=1e9;for(const xx of [b.x-hw*0.7,b.x,b.x+hw*0.7])sup=Math.min(sup,supportY(xx,b.y+hh-2));if(b.y+hh+Math.max(2,b.vy*dt*1.5)>=sup&&(b.vy>40||b.age>0.25)){const v=Math.max(60,b.vy);b.dead9=1;
+  // crush what it lands on
+  for(const xx of [b.x-hw*0.6,b.x-hw*0.2,b.x+hw*0.2,b.x+hw*0.6]){const h=solidAt(xx,sup+2,null);if(h&&STRUCT.has(h.T.key)){crushAt(h.T,xx,sup,hw*0.25,b.n*v*v*3e-7);}}
+  const parts=shatterBody(b,v)||[];for(const q of parts)add.push(q);SND.play(b.n>8000?'collapse':'crumble',Math.min(1,0.4+b.n/15000));addShake(Math.min(14,b.n/1500));haptic(b.n>6000?'heavy':'medium');for(let k=0;k<Math.min(60,b.n/150);k++)dustP(b.x+rnd(-hw,hw),sup-rnd(0,8),rnd(-120,120),-rnd(10,110),rnd(1.2,2.6),rnd(5,10));}}
+ for(let k=BODIES.length-1;k>=0;k--)if(BODIES[k].dead9)BODIES.splice(k,1);for(const q of add)BODIES.push(q);while(BODIES.length>window.BODYCAP){let k=BODIES.findIndex(q=>q.rub&&q.rest>8);if(k<0)k=BODIES.findIndex(q=>q.rub&&!q.whole);if(k<0)break;const q=BODIES[k];if(q.rest>8)bakeBody(q);else for(let j=0;j<3;j++)dustP(q.x,q.y,rnd(-30,30),-rnd(0,30),1.4,5);BODIES.splice(k,1);}}
+var _update9=update;update=function(dt,rdt){wholeCheck(dt);_update9(dt,rdt);
+ let n=0;for(let k=0;k<RUBQ.length&&n<14;){const q=RUBQ.shift();if(!targets.includes(q.T))continue;const cells=q.g.filter(i=>isSolid[q.T.mat[i]]);if(cells.length)rubBody(q.T,cells,q.vx,q.vy,q.va);n++;}
+ let done=0;for(const T of targets){if(!STRUCT.has(T.key))continue;if(T.topple&&T.topple.t>0){T.topple.t-=dt;T.kx=clamp((T.kx||0)+T.topple.side*0.3,-4,4);if(T.topple.t<=0){const yb=T.h-CS-2;for(let y=yb;y<yb+2;y++)for(let x=0;x<T.w;x++){const i=y*T.w+x;if(isSolid[T.mat[i]]){if(Math.random()<0.2)dustP(T.x+x,T.y+y,rnd(-40,40),-rnd(0,30),rnd(1,2),rnd(4,7));removeCell(T,i,true);}}T.sLean=T.topple.side;T.isl=1;T.dmg++;}}if(T.sPend&&T.sPend.length){for(let k=T.sPend.length-1;k>=0;k--){const q=T.sPend[k];q.t-=dt;if(q.t<=0){T.sPend.splice(k,1);const ok=structFail(T,q);if(!ok)T.sDmg=-1;}}}
+  if(done<1&&(T.sDmg!==T.dmg||!T.sU0)){structTick(T,0.2);if(T.sT===0)done++;}else structTick(T,dt);}
+  for(const b of BODIES){if(!b.rub||b.whole)continue;
+  if(b.rest===0&&b.vy>230&&b.n>60){const hh=bodyHH(b);const h=solidAt(b.x,b.y+hh+b.vy*dt+1,null);if(h&&STRUCT.has(h.T.key)&&h.T!==b.src||h&&h.T===b.src){const T=h.T;const E=b.n*b.vy*b.vy*1e-6;const hw=bodyHW(b)*0.8,dep=clamp(E*0.6,1,10);const cx=b.x-T.x,cy=b.y+hh-T.y;
+    for(let y=Math.floor(cy);y<cy+dep;y++)for(let x=Math.floor(cx-hw);x<cx+hw;x++){if(x<0||y<0||x>=T.w||y>=T.h)continue;const i=y*T.w+x;const m=T.mat[i];if(!PBRIT[m]&&m!==M.WOOD)continue;if(T.ke[i]*0.6<E*(0.6+Math.random())){if(Math.random()<0.15)debris(T.x+x,T.y+y,rnd(-90,90),-rnd(30,120),T.base[i]);removeCell(T,i,true);}}
+    for(let y=Math.floor(cy)-1;y<cy+dep+1;y++)for(let x=Math.floor(cx-hw)-1;x<cx+hw+1;x++)reshade(T,x,y);T.isl=1;b.vy*=0.5;if(E>3)SND.play('crumble',Math.min(1,E/20));for(let k=0;k<Math.min(10,E);k++)dustP(b.x+rnd(-hw,hw),b.y+hh,rnd(-60,60),-rnd(10,60),rnd(1,2),rnd(4,7));}}
+  if(b.rest>40&&!b.baked){const hh=bodyHH(b);if(b.y+hh>=gY(b.x)-2&&b.n<5000){b.baked=1;if(bakeBody(b))b.dead9=1;}}}
+ for(let k=BODIES.length-1;k>=0;k--)if(BODIES[k].dead9)BODIES.splice(k,1);};
+// ---- clear-all also resets piles (they are terrain now) ----
+var _clearAll9=clearAll;clearAll=function(q){RUBQ.length=0;_clearAll9(q);try{PILE.fill(0);for(let x=0;x<WORLD_W;x++)groundCol(x);GCX.putImageData(GIMG,0,0);}catch(e){}};
+// ---- hint chip: refresh when the field changes ----
+var _sbCount9=sbCount;sbCount=function(){_sbCount9();const h=document.querySelector('#chips .hintc b');if(h&&(targets.length||guns.length)&&h.textContent!=='Spawn more')renderChips();};
+var _spawnGun9=spawnGun;spawnGun=function(a,b,c){const g=_spawnGun9(a,b,c);try{sbCount();}catch(e){}return g;};SPALL.spawnGun=spawnGun;SPALL_SB.clearAll=clearAll;
+
+// ---- new test target: mild steel plate on a stand (shows dents, petals, bending) ----
+SPECS.steelplate={name:'Steel plate',sub:'Mild steel plate in a gantry',build(){const B=new Builder(1.4,2.1,0);const st={col:'#4d5245'};
+ B.rect(M.STEEL,0.1,0,1.2,0.08,st);B.rect(M.STEEL,0.62,0.08,0.06,0.3,st);B.rect(M.STEEL,0.4,0.08,0.06,0.3,st);B.rect(M.STEEL,0.4,0.36,0.28,0.06,st);
+ B.rect(M.STEEL,0.5,0.42,0.12,1.5,{col:'#8e9399'});B.rect(M.STEEL,1.1,0.08,0.08,1.95,st);B.rect(M.STEEL,0.5,1.92,0.68,0.08,st);B.rect(M.STEEL,1.0,0.08,0.3,0.06,st);return B;}};
+for(const s0 of SPAWN){if(s0[0]==='build'){const k=s0[2].indexOf('armrig');s0[2].splice(k+1,0,'steelplate');}}
 
 
 </script></body></html>
