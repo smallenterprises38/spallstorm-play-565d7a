@@ -3256,7 +3256,7 @@ var _update11c=update;update=function(dt,rdt){_update11c(dt,rdt);try{mechTick(dt
  const oi={};WEAPONS.forEach((w,i)=>oi[w.id]=i);const key=w=>{const k=ORD.indexOf(w.id);return k>=0?k:1000+oi[w.id];};WEAPONS.sort((a,b)=>key(a)-key(b));})();
 for(const s0 of SPAWN){if(s0[0]==='build')s0[1]='Buildings';}
 // ---------- Revenant RX-9: liquid-metal android that repairs itself ----------
-_defM11('LIQM',{solid:1,ke:3,c:'#5b5f64',n:3,metal:1,name:'Liquid-metal plate'});_defM11('LIQF',{solid:1,ke:4,c:'#8a8f95',n:3,metal:1,name:'Liquid-metal frame'});
+_defM11('LIQM',{solid:1,ke:6,c:'#5b5f64',n:3,metal:1,name:'Liquid-metal plate'});_defM11('LIQF',{solid:1,ke:7,c:'#8a8f95',n:3,metal:1,name:'Liquid-metal frame'});
 SPECS.revenant={name:'Revenant RX-9',sub:'Self-repairing android · shoot the core to stop it',build(){const B=new Builder(3.4,5.3,0.4);const ch='#8a8f95',dk='#26282c',pl='#5b5f64',tr='#a07a4a',far='#4c5056';
  const seg=(a,b,th,o)=>{B.path(M.LIQF,[a,b],th,Object.assign({col:ch},o||{}));B.path(M.LIQF,[a,b],Math.max(2,th*0.35),Object.assign({col:'#9aa0a6'},o||{}));};
  const j=(x,y,r,o)=>B.circ(M.LIQF,x,y,r,Object.assign({col:dk},o||{}));
@@ -3292,20 +3292,260 @@ function healTick(dt){HEAL.t+=dt;for(const T of targets){if(!T.h0||T.hDead)conti
   if(T.dmg!==T.hd){T.hd=T.dmg;T.hitT=HEAL.t;T.hL=null;}
   if(T.hG.length){const G=T.hG,O=[];for(let k=0;k<G.length;k+=2){const i=G[k],t=G[k+1]-dt;if(!T.mat[i])continue;const x=i%T.w,y=(i/T.w)|0;if(t<=0){T.px[i]=T.heat[i]?blendHot(T.base[i],T.heat[i]):T.base[i];}else{T.px[i]=pxMix(T.base[i],HTINT,0.6*t/0.55);O.push(i,t);}dirty(T,x,y);}T.hG=O;}
   T.hChk-=dt;if(T.hChk<=0){T.hChk=0.2;let miss=0,core=0;for(let i=0;i<N;i++){if(isSolid[H.mat[i]]&&T.mat[i]!==H.mat[i])miss++;if(T.part[i]===240&&T.mat[i])core++;}T.hMiss=miss;
-   if(core<T.hC0*0.5){healFail(T,'core shot out');continue;}if(miss>T.hN0*0.55){healFail(T,'too much damage to repair');continue;}if(T.hBud<=0){healFail(T,'nanites exhausted');continue;}}
+   if(core<T.hC0*0.6){healFail(T,'core destroyed');continue;}if(miss>T.hN0*0.33&&HEAL.t-T.hitT<1.2){healFail(T,'too much damage to repair');continue;}
+   const G=MECHGRP[T.key];if(G&&T.mg0)for(const [id] of G){if(!T.gone[id])continue;let n=0;for(let i=0;i<N;i++)if(T.part[i]===id&&T.mat[i])n++;if(n>=T.mg0[id]*0.92){delete T.gone[id];}}}
   if(HEAL.t-T.hitT<1.2)continue;
   if(!T.hL){const L=[];for(let i=0;i<N;i++)if(T.mat[i]!==H.mat[i])L.push(i);T.hL=L;if(L.length>40&&T.hMiss>40){UI.evt&&UI.evt('SELF-REPAIRING',T.name);SND.play('zap',0.25);}}
   const L=T.hL;if(!L.length)continue;T.hAcc+=dt*(60+L.length*0.5);let q=T.hAcc|0;if(!q)continue;T.hAcc-=q;const w=T.w;let pass=0;
   while(q>0&&L.length&&pass<2){let did=0;for(let k=L.length-1;k>=0&&q>0;k--){const i=L[k];if(T.mat[i]===H.mat[i]){L[k]=L[L.length-1];L.pop();continue;}const x=i%w;
     const nb=(x>0&&T.mat[i-1]===H.mat[i-1]&&H.mat[i-1])||(x<w-1&&T.mat[i+1]===H.mat[i+1]&&H.mat[i+1])||(i>=w&&T.mat[i-w]===H.mat[i-w]&&H.mat[i-w])||(i+w<N&&T.mat[i+w]===H.mat[i+w]&&H.mat[i+w]);
-    if(!nb&&pass===0&&H.mat[i])continue;if(Math.random()<0.35&&pass===0)continue;healCell(T,i);T.hBud--;L[k]=L[L.length-1];L.pop();q--;did++;}if(!did)pass++;}
-  if(!L.length){const G=MECHGRP[T.key];if(G&&T.mg0)for(const [id] of G)if(T.gone[id])delete T.gone[id];T.hL=null;if(T.hMiss>40){UI.evt&&UI.evt('FULLY REPAIRED',T.name);T.hMiss=0;}T.isl=1;}}
+    if(!nb&&H.mat[i])continue;if(Math.random()<0.35&&pass===0)continue;healCell(T,i);L[k]=L[L.length-1];L.pop();q--;did++;}if(!did)pass++;}
+  if(!L.length){const G=MECHGRP[T.key];if(G&&T.mg0)for(const [id] of G)if(T.gone[id])delete T.gone[id];T.hL=null;if(T.hMiss>40){UI.evt&&UI.evt('FULLY REPAIRED',T.name);T.hMiss=0;}}}
  const D=HEAL.drops;for(let k=D.length-1;k>=0;k--){D[k].t+=dt*2.6;if(D[k].t>=1||!targets.includes(D[k].T))D.splice(k,1);}}
 function healDraw(){const D=HEAL.drops;if(!D.length)return;ctx.fillStyle='#9ea2a5';for(const d of D){const e=d.t*d.t;const x=lerp(d.x0,d.T.x+d.x,e),y=lerp(d.y0,d.T.y+d.y,e);ctx.fillRect(x-1,y-1,2,2);}ctx.fillStyle='#6a6c6e';for(const d of D){const e=Math.max(0,d.t-0.15);const x=lerp(d.x0,d.T.x+d.x,e*e),y=lerp(d.y0,d.T.y+d.y,e*e);ctx.fillRect(x-0.5,y-0.5,1,1);}
- for(const T of targets){if(!T.h0||T.hDead||!T.hN0)continue;const f=1-T.hMiss/(T.hN0*0.55);if(f>0.985)continue;const bx=T.x+T.w*0.25,by=T.y-10,bw=T.w*0.5;ctx.fillStyle='rgba(20,20,22,0.75)';ctx.fillRect(bx-1,by-1,bw+2,5);ctx.fillStyle='#b08850';ctx.fillRect(bx,by,bw*clamp(f,0,1),3);}}
+ for(const T of targets){if(!T.h0||T.hDead||!T.hN0)continue;const f=1-T.hMiss/(T.hN0*0.33);if(f>0.985)continue;const bx=T.x+T.w*0.25,by=T.y-10,bw=T.w*0.5;ctx.fillStyle='rgba(20,20,22,0.75)';ctx.fillRect(bx-1,by-1,bw+2,5);ctx.fillStyle='#b08850';ctx.fillRect(bx,by,bw*clamp(f,0,1),3);}}
 var _update12=update;update=function(dt,rdt){_update12(dt,rdt);try{healTick(dt);}catch(e){console.error(e);}};
 var _drawBodies12=drawBodies;drawBodies=function(){_drawBodies12();try{healDraw();}catch(e){}};
 var _clearAll12=clearAll;clearAll=function(q){HEAL.drops.length=0;return _clearAll12(q);};if(window.SPALL_SB)SPALL_SB.clearAll=clearAll;
+
+// ================= v13a: premium shading model (bevels, rounding, PBR-style metal, wear, grime, interior greebles) + remodelled crash dummies =================
+const ROUND13=new Uint8Array(96);for(const k of ['DUMMY','DFOAM','FABRIC','RUBBER','PULP','HUSK','SYNSKIN','HERO','CAKE','CREAM','FRUIT','SKIN','RIND','DUCK','FOAM','SEAT'])if(M[k]!==undefined)ROUND13[M[k]]=1;
+const FLAT13=new Uint8Array(96);for(const k of ['CONC','BRICK','STONE','SAND','MORTAR','WOOD','GLASS','PORC','GOLD'])if(M[k]!==undefined)FLAT13[M[k]]=1;
+function run13(mat,pid,i,step,p,lim,ok){let n=0,j=i+step;while(n<lim&&ok(j)&&pid[j]===p&&isSolid[mat[j]]){n++;j+=step;}return n;}
+var _shadeCell13=shadeCell;
+const HIDM13=new Uint8Array(96);HIDM13[M.DFOAM]=1;HIDM13[M.DFRAME]=1;
+function hidOf13(T){return T.hidc||(T.P&&T.P.hidc)||null;}
+function shadeBase13(T,x,y){const i=y*T.w+x,hid=hidOf13(T);if(hid&&hid[i]&&HIDM13[T.mat[i]]){const w=T.w,mat=T.mat;if(x>0&&x<w-1&&y>0&&y<T.h-1&&isSolid[mat[i-1]]&&isSolid[mat[i+1]]&&isSolid[mat[i-w]]&&isSolid[mat[i+w]]){const m0=mat[i];if(T.P&&T.pc===T.P.pc)ownArrays(T);const p0=T.pc[i];mat[i]=M.DUMMY;T.pc[i]=hid[i];const c=_shadeCell13(T,x,y);mat[i]=m0;T.pc[i]=p0;return c;}}return _shadeCell13(T,x,y);}
+shadeCell=function(T,x,y){const c=shadeBase13(T,x,y);if(!c)return c;const w=T.w,h=T.h,i=y*w+x,m=T.mat[i],Mt=MATS[m];if(!Mt)return c;let k=0;const mat=T.mat,pid=T.pid;
+ if(Mt.solid){const p=pid[i];const L=10;
+  var dl=0,dr=0,du=0,dd=0;{let j=i-1;while(dl<L&&x-dl>0&&pid[j]===p&&isSolid[mat[j]]){dl++;j--;}j=i+1;while(dr<L&&x+dr<w-1&&pid[j]===p&&isSolid[mat[j]]){dr++;j++;}j=i-w;while(du<L&&y-du>0&&pid[j]===p&&isSolid[mat[j]]){du++;j-=w;}j=i+w;while(dd<L&&y+dd<h-1&&pid[j]===p&&isSolid[mat[j]]){dd++;j+=w;}}
+  var wx=dl+dr+1,wy=du+dd+1;
+  const hid=hidOf13(T);const dumC=(ROUND13[m]||Mt.dummy||(hid&&hid[i]))&&T.part&&T.part[i]>=10;
+  if(dumC){const pr=T.part,q=pr[i];let a=0,b=0,cU=0,cD=0;{let j=i-1;while(a<14&&x-a>0&&pr[j]===q&&isSolid[mat[j]]){a++;j--;}j=i+1;while(b<14&&x+b<w-1&&pr[j]===q&&isSolid[mat[j]]){b++;j++;}j=i-w;while(cU<14&&y-cU>0&&pr[j]===q&&isSolid[mat[j]]){cU++;j-=w;}j=i+w;while(cD<14&&y+cD<h-1&&pr[j]===q&&isSolid[mat[j]]){cD++;j+=w;}}dl=a;dr=b;du=cU;dd=cD;}
+  if(dumC||ROUND13[m]||(Mt.dummy&&!Mt.metal)){
+   const wx=dl+dr+1,wy=du+dd+1;if(wx>=3||wy>=3){let n,ax;if(wx<=wy){n=(dl+0.5)/wx*2-1;ax=0;}else{n=(du+0.5)/wy*2-1;ax=1;}
+    k+=-n*(ax?16:12)-n*n*n*n*20+15*Math.exp(-((n+0.42)/0.24)*((n+0.42)/0.24));
+    if(ax===0&&wy>4)k+=((dd-du)/wy)*5;}
+  }else if(Mt.metal||m===M.PLASTIC||m===M.ELEC){
+   const e=Math.min(dl,dr,du,dd);
+   if(du===1)k+=7;else if(du===2)k+=3;if(dl===1)k+=3;if(dr===1)k-=6;if(dd===1)k-=9;else if(dd===2)k-=4;
+   if(wy>8){const ty=(du+0.5)/wy;k+=(0.5-ty)*10;}
+   k+=(h2(x>>3,y)-0.5)*4;
+   if(wx>9||wy>9){const s=((x*0.7+y*1.0)%58+58)%58;if(s<5)k+=5*(1-Math.abs(s-2.5)/2.5);}
+   if(e===0&&T.pc[i]&&h2(x*3+11,y*7+5)>0.8)k+=13;
+   if(wy>9&&dd<5)k-=(5-dd)*1.6;
+   if(wy>12&&h2(x,77)>0.88&&du>wy*0.35)k-=6*Math.min(1,du/wy+0.2);
+   if(e>2&&h2(x*13,y*17)>0.992)k-=14;
+  }else if(FLAT13[m]){if(du===1)k+=4;if(dd===0)k-=3;if(dd===1)k-=5;}
+ }else if(m===M.INT){const H=T.h;
+  const gy=y%34,gx=x%46;
+  if(gy===10||gy===11){k+=gy===10?10:4;}else if(gy===12)k-=8;
+  if(gx===0)k-=10;else if(gx===1)k+=6;
+  const bx=(x/46)|0,by=(y/34)|0,hb=h2(bx,by);
+  if(hb>0.55){const lx=gx-6-((hb*20)|0)%14,ly=gy-16;if(lx>=0&&lx<14&&ly>=0&&ly<10){k+=(ly===0?7:ly===9?-9:lx===13?-6:0)+2;if(lx===3&&ly===3)k+=9;}}
+  if(gy===24&&h2(bx,by+9)>0.5)k-=6;
+  let ao=0;for(let d=1;d<=4;d++){if(y+d<H&&isSolid[mat[i+d*w]]){ao=Math.max(ao,5-d);break;}}k-=ao*2.2;
+ }
+ if(!k)return c;let r=(c&255)+k,g=((c>>>8)&255)+k,b=((c>>>16)&255)+k;return pack(r,g,b,(c>>>24)&255);};
+// ---------- remodelled crash dummy (same joints, parts and ragdoll mapping) ----------
+function taper13(B,m,a,b,wa,wb,o){const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1e-6,nx=-dy/L,ny=dx/L;const pid=B.np++;const oo=Object.assign({},o,{pid});
+ B.poly(m,[[a[0]+nx*wa/2,a[1]+ny*wa/2],[b[0]+nx*wb/2,b[1]+ny*wb/2],[b[0]-nx*wb/2,b[1]-ny*wb/2],[a[0]-nx*wa/2,a[1]-ny*wa/2]],oo);B.circ(m,a[0],a[1],wa/2,oo);B.circ(m,b[0],b[1],wb/2,oo);return pid;}
+function oval13(B,m,cx,cy,rx,ry,o){const P=[];for(let k=0;k<20;k++){const a=k/20*Math.PI*2;P.push([cx+Math.cos(a)*rx,cy+Math.sin(a)*ry]);}return B.poly(m,P,o);}
+function target13(B,cx,cy,r,part){const Y=M.DUMMY,BK=M.DUMMYB;B.circ(Y,cx,cy,r,{part,col:'#ecc232'});B.poly(BK,[[cx,cy],[cx+r,cy],[cx+r*0.92,cy+r*0.38],[cx+r*0.7,cy+r*0.7],[cx+r*0.38,cy+r*0.92],[cx,cy+r]],{part});B.poly(BK,[[cx,cy],[cx-r,cy],[cx-r*0.92,cy-r*0.38],[cx-r*0.7,cy-r*0.7],[cx-r*0.38,cy-r*0.92],[cx,cy-r]],{part});B.ring(BK,cx,cy,r*0.92,r*1.12,{part});}
+dummyFig=function(B,hx,hy,s,pose){const ids=[];const np=()=>{const id=B.newDummyPart();ids.push(id);return id;};
+ const pT=np(),pP=np(),pH=np(),pTh=np(),pSh=np(),pUa=np(),pFa=np(),pTh2=np(),pSh2=np(),pUa2=np(),pFa2=np();
+ const Y=M.DUMMY,BK=M.DUMMYB,FO=M.DFOAM,FR=M.DFRAME;const seated=!(pose==='stand'||pose==='kneel'||pose==='armsup');
+ const lean=pose==='recline'?0.26:seated?0.06:-0.02;const P=(a,b)=>[hx+a*s,hy+b*s];
+ const sh=P(lean,0.52),hd=P(lean*1.15-0.02,0.72);let knee,ank,elb,hand,knee2,ank2,elb2,hand2,fb=0;
+ if(pose==='stand'){knee=P(-0.02,-0.44);ank=P(0,-0.86);knee2=P(0.03,-0.44);ank2=P(0.05,-0.86);elb=P(0.03,0.22);hand=P(-0.12,0.02);elb2=P(0.0,0.24);hand2=P(-0.03,0.0);}
+ else if(pose==='armsup'){knee=P(-0.03,-0.44);ank=P(-0.02,-0.86);knee2=P(0.04,-0.44);ank2=P(0.07,-0.86);elb=[sh[0]-0.1*s,sh[1]+0.25*s];hand=[sh[0]-0.12*s,sh[1]+0.52*s];elb2=[sh[0]+0.09*s,sh[1]+0.24*s];hand2=[sh[0]+0.13*s,sh[1]+0.5*s];}
+ else if(pose==='kneel'){knee=P(0.06,-0.43);ank=P(0.47,-0.44);fb=1;knee2=P(-0.42,-0.02);ank2=P(-0.44,-0.42);elb=P(-0.05,0.25);hand=P(-0.3,0.2);elb2=P(0.0,0.25);hand2=P(-0.24,0.14);}
+ else{knee=P(-0.42,0.05);ank=P(-0.47,-0.36);knee2=P(-0.39,0.07);ank2=P(-0.44,-0.34);elb=P(lean-0.17,0.25);hand=P(lean-0.42,0.36);elb2=P(lean-0.12,0.24);hand2=P(lean-0.37,0.33);if(pose==='recline'){knee=P(-0.46,0.16);ank=P(-0.78,0);knee2=P(-0.44,0.18);ank2=P(-0.76,0.02);}}
+ const FY='#a9870f',FB='#111113',FF='#8f7a36',FM='#5f646a';
+ const seg=(a,b,t,part,far,frame,ta,tb)=>{ta=ta||1.1;tb=tb||0.84;const wa=t*s*ta/PPM,wb=t*s*tb/PPM;taper13(B,Y,a,b,wa,wb,{part,col:far?FY:0});const ia=wa-5.6/PPM,ib=wb-5.6/PPM;if(ib>=2/PPM)taper13(B,FO,a,b,ia,ib,{part,col:far?FF:0});if(frame!==false)B.line(FR,a[0],a[1],b[0],b[1],Math.max(1.2,1.5*s),{part,col:far?FM:0});};
+ const joint=(c,r,part,far)=>{B.circ(BK,c[0],c[1],r*s,{part,col:far?FB:0});B.circ(FR,c[0],c[1],r*0.42*s,{part,col:far?'#55595e':'#a4aab0'});};
+ const marker=(c,r,part)=>{r*=s;B.circ(Y,c[0],c[1],r,{part,col:'#f2c92c'});qd(B,BK,c,r,0,{part});qd(B,BK,c,r,Math.PI,{part});B.ring(BK,c[0],c[1],r*0.86,r,{part});};
+ const foot=(a,part,far,back)=>{const o={part,col:far?FB:0};if(back)B.rect(BK,a[0]-0.02*s,a[1]-0.045*s,0.17*s,0.075*s,o);else{B.rect(BK,a[0]-0.15*s,a[1]-0.05*s,0.2*s,0.075*s,o);B.circ(BK,a[0]-0.15*s,a[1]-0.012*s,0.037*s,o);}};
+ // far side (darker) limbs first
+ seg(P(0.02,0),knee2,8.6,pTh2,1);joint(knee2,0.05,pTh2,1);seg(knee2,ank2,7,pSh2,1);foot(ank2,pSh2,1,0);
+ seg(P(lean+0.02,0.49),elb2,6.2,pUa2,1);joint(elb2,0.04,pUa2,1);seg(elb2,hand2,5.2,pFa2,1);B.circ(BK,hand2[0],hand2[1],0.048*s,{part:pFa2,col:FB});
+ // pelvis + torso
+ const pv=P(lean*0.3,0.16);seg(P(0,0.02),pv,14.5,pP,0,undefined,1.05,1.0);B.line(BK,pv[0]-0.08*s,pv[1]+0.01*s,pv[0]+0.08*s,pv[1]+0.01*s,2.6*s,{part:pP});
+ seg(pv,sh,15.8,pT,0,false,0.9,1.14);B.poly(Y,[[lerp(pv[0],sh[0],0.45)-0.115*s,lerp(pv[1],sh[1],0.45)],[sh[0]-0.135*s,sh[1]-0.12*s],[sh[0]-0.06*s,sh[1]+0.02*s],[lerp(pv[0],sh[0],0.5)-0.06*s,lerp(pv[1],sh[1],0.5)]],{part:pT});B.line(FR,pv[0],pv[1]-0.02*s,sh[0],sh[1],1.9*s,{part:pT});
+ for(let k=0;k<4;k++){const t=0.28+k*0.12;const c=[lerp(pv[0],sh[0],t),lerp(pv[1],sh[1],t)];B.line(FR,c[0]-0.1*s,c[1],c[0]+0.1*s,c[1]-0.012*s,1.1*s,{part:pT});}
+ marker([lerp(pv[0],sh[0],0.82)-0.01*s,lerp(pv[1],sh[1],0.82)],0.05,pT);
+ // neck + head
+ const n0=[sh[0],sh[1]+0.03*s],n1=[hd[0],hd[1]-0.085*s];B.path(BK,[n0,n1],4.6*s,{part:pH});for(const t of [0.3,0.7]){const c=[lerp(n0[0],n1[0],t),lerp(n0[1],n1[1],t)];B.line(BK,c[0]-0.04*s,c[1],c[0]+0.04*s,c[1],1.5*s,{part:pH,col:'#2e2e33'});}
+ B.circ(Y,hd[0],hd[1],0.118*s,{part:pH});B.circ(Y,hd[0]-0.055*s,hd[1]-0.065*s,0.05*s,{part:pH});B.circ(Y,hd[0]-0.112*s,hd[1]-0.005*s,0.024*s,{part:pH});
+ B.circ(FO,hd[0],hd[1],0.118*s-2.8/PPM,{part:pH});B.circ(FR,hd[0]+0.01*s,hd[1]-0.005*s,0.038*s,{part:pH});B.line(FR,n1[0],n1[1]-0.02*s,hd[0]+0.01*s,hd[1]-0.01*s,1.6*s,{part:pH});
+ marker([hd[0]+0.02*s,hd[1]+0.03*s],0.042,pH);B.circ(BK,hd[0]-0.078*s,hd[1]+0.03*s,0.013*s,{part:pH});
+ // near leg + arm
+ seg(P(-0.01,0),knee,8.9,pTh,0);marker([lerp(hx,knee[0],0.5),lerp(hy,knee[1],0.5)],0.034,pTh);joint(knee,0.053,pTh,0);seg(knee,ank,7.3,pSh,0);foot(ank,pSh,0,fb);joint(P(0,0),0.062,pP,0);
+ seg(P(lean-0.02,0.49),elb,6.5,pUa,0);joint(elb,0.043,pUa,0);seg(elb,hand,5.5,pFa,0);B.circ(BK,hand[0],hand[1],0.05*s,{part:pFa});joint(P(lean-0.01,0.5),0.056,pUa,0);
+ B.dum.push({ids,torso:pT,head:pH,pelvis:pP,legs:[pTh,pSh,pTh2,pSh2],pose});return ids;};
+
+// ---------- hidden interior: foam and skeleton take the shell colour until exposed by damage ----------
+function packMat13(m){const r=MATS[m].rgb;return pack(r[0],r[1],r[2],255);}
+function hidPass13(P){const w=P.w,h=P.h,N=w*h,mat=P.mat,part=P.part;let any=0;for(let i=0;i<N;i++)if(HIDM13[mat[i]]){any=1;break;}if(!any)return null;
+ const col=new Uint32Array(N),q=[];for(let i=0;i<N;i++){const m=mat[i];if(!isSolid[m]||HIDM13[m]||m===M.DUMMYB||part[i]<10)continue;const x=i%w;for(const j of [x>0?i-1:-1,x<w-1?i+1:-1,i-w,i+w]){if(j<0||j>=N||!HIDM13[mat[j]]||col[j]||part[j]!==part[i])continue;col[j]=P.pc[i]||packMat13(m);q.push(j);}}
+ for(let k=0;k<q.length;k++){const i=q[k],x=i%w;for(const j of [x>0?i-1:-1,x<w-1?i+1:-1,i-w,i+w]){if(j<0||j>=N||!HIDM13[mat[j]]||col[j]||part[j]!==part[i])continue;col[j]=col[i];q.push(j);}}
+ return col;}
+var _finishProto13=finishProto;finishProto=function(key){_finishProto13(key);const P=PROTO[key];if(!P)return;try{const hid=hidPass13(P);P.hidc=hid;const T2={w:P.w,h:P.h,mat:P.mat,pid:P.pid,pc:P.pc,fl:P.fl,part:P.part,hidc:hid,hidM:P.hidM};T2.base=P.base;shadeAll(T2);}catch(e){console.error(e);}};
+var _flipProto13=flipProto;flipProto=function(P){if(P.flip)return P.flip;const Q=_flipProto13(P);if(P.hidc){Q.hidc=mirA(P.hidc,P.w,P.h);const T2={w:Q.w,h:Q.h,mat:Q.mat,pid:Q.pid,pc:Q.pc,fl:Q.fl,part:Q.part,hidc:Q.hidc,hidM:Q.hidM,hidM:Q.hidM};T2.base=Q.base;shadeAll(T2);}return Q;};
+var _rot13=rot180;rot180=function(T){const r=_rot13(T);if(T.P&&T.P.hidc){T.P.hidc=T.P.hidc.slice().reverse();}return r;};
+
+// ================= v13b: exterior armour skins for tanks & APCs (interior revealed through damage), cutaway setting =================
+let SKIN_ON=true;try{SKIN_ON=localStorage.getItem('spall.cutaway')!=='1';}catch(e){}
+const SKINK={mbt:'#6c6a4c',tiger:'#7b7154',tseries:'#535d3c',lighttank:'#5b6346',spg:'#6a6950',apc:'#596048',apcslat:'#596048',jltv:'#786f55'};
+function skinPass13(P,key){const paint=SKINK[key];if(!paint||!P.back)return;const w=P.w,h=P.h,N=w*h,sk=new Uint8Array(N);let n=0;
+ for(let i=0;i<N;i++){if(P.back[i]&&P.mat[i]){sk[i]=1;n++;}}if(n<50)return;
+ {const inn=m=>{const T=MATS[m];return T&&(T.comp||T.dummy||m===M.SEAT||m===M.ELEC||m===M.LINER||m===M.AMMO||m===M.FUEL||m===M.ENGINE||m===M.BRASS||m===M.INT);};const q=[];for(let i=0;i<N;i++)if(sk[i])q.push(i);
+  for(let k=0;k<q.length;k++){const i=q[k],x=i%w;for(const j of [x>0?i-1:-1,x<w-1?i+1:-1,i-w,i+w]){if(j<0||j>=N||sk[j]||!inn(P.mat[j]))continue;sk[j]=1;q.push(j);}}}
+ const grp=new Uint8Array(N).fill(255);{const q=[];for(let i=0;i<N;i++)if(sk[i]&&P.part[i]<3){grp[i]=P.part[i];q.push(i);}for(let k=0;k<q.length;k++){const i=q[k],x=i%w;for(const j of [x>0?i-1:-1,x<w-1?i+1:-1,i-w,i+w]){if(j<0||j>=N||!sk[j]||grp[j]!==255)continue;grp[j]=grp[i];q.push(j);}}for(let i=0;i<N;i++)if(grp[i]===255)grp[i]=0;}
+ P.skg=grp;
+ // one coherent paint per hull / turret, tinted slightly by the vehicle's armour tone
+ const pr=hexRGB(paint);let ar=0,ag=0,ab=0,an=0;for(let i=0;i<N;i+=3){const m=P.mat[i];if(!sk[i]&&isSolid[m]&&ARMOUR[m]){const c=P.pc[i]||packMat13(m);ar+=c&255;ag+=(c>>>8)&255;ab+=(c>>>16)&255;an++;}}if(an){ar/=an;ag/=an;ab/=an;}else{ar=pr[0];ag=pr[1];ab=pr[2];}
+ const base=[pr[0]*0.85+ar*0.15,pr[1]*0.85+ag*0.15,pr[2]*0.85+ab*0.15];const c0=pack(base[0],base[1],base[2],255),c1=pack(base[0]*1.05+3,base[1]*1.05+3,base[2]*1.04+2,255);
+ const col=new Uint32Array(N);for(let i=0;i<N;i++)if(sk[i]){const q=grp[i];col[i]=(q===1||q===2)?c1:c0;}
+ P.skin=sk;P.skinc=col;}
+function skinOf(T){const s=T.skin||(T.P?null:T.skinP);return s&&s.length===T.mat.length?s:null;}
+var _shadeCell13b=shadeCell;
+shadeCell=function(T,x,y){const sk=SKIN_ON?skinOf(T):null;const w=T.w,i=y*w+x;if(!sk||!sk[i]||!T.mat[i])return _shadeCell13b(T,x,y);
+ const sc=T.skinc||(T.P&&T.P.skinc);if(!sc||sc.length!==T.mat.length)return _shadeCell13b(T,x,y);const c=sc[i];let r=c&255,g=(c>>>8)&255,b=(c>>>16)&255;
+ const h=T.h,pa=T.skg||(T.P&&T.P.skg)||T.part,G=q=>(q===1||q===2)?q:0,p=G(pa[i]);let du=0,dd=0,dl=0,dr=0;{let j=i-w;while(du<60&&y-du>0&&sk[j]&&G(pa[j])===p){du++;j-=w;}j=i+w;while(dd<60&&y+dd<h-1&&sk[j]&&G(pa[j])===p){dd++;j+=w;}j=i-1;while(dl<60&&x-dl>0&&sk[j]&&G(pa[j])===p){dl++;j--;}j=i+1;while(dr<60&&x+dr<w-1&&sk[j]&&G(pa[j])===p){dr++;j++;}}
+ const wy=du+dd+1;let k=(h2(x,y)-0.5)*5;const off=p===1?17:p===2?29:0;const px=x+off,pi=Math.floor(px/46);
+ k+=(h2(pi,p+3)-0.5)*5;
+ if(px%46===0)k-=20;else if(px%46===1)k+=8;else if(px%46===45)k-=6;
+ const mid=Math.floor(wy*0.38);if(wy>24&&du===mid)k-=16;else if(wy>24&&du===mid+1)k+=7;
+ if(du===0)k+=16;else if(du===1)k+=7;if(dd===0)k-=20;else if(dd===1)k-=9;if(dl===0)k+=5;if(dr===0)k-=10;
+ if((du===3||dd===3||(wy>24&&du===mid+4))&&px%9===4&&dl>2&&dr>2)k+=17;else if((du===4||dd===2||(wy>24&&du===mid+5))&&px%9===4&&dl>2&&dr>2)k-=9;
+ if(px%46>=3&&px%46<=4&&du>4&&dd>4&&y%7===3)k+=13;
+ k+=(0.5-du/wy)*12;k-=Math.max(0,12-dd)*1.1;
+ if(h2(x,5)>0.94&&du>wy*0.3)k-=3*Math.min(1,du/wy);
+ if(h2(x*5+1,y*9+2)>0.994)k+=20;else if(h2(x*7+3,y*3+1)>0.993)k-=18;
+ if(T.fl[i]&FL_SCORCH){r=r*0.55+8;g=g*0.52+6;b=b*0.5+5;}
+ return pack(r+k,g+k,b+k,255);};
+var _finishProto13b=finishProto;finishProto=function(key){_finishProto13b(key);const P=PROTO[key];if(!P||!SKINK[key])return;try{skinPass13(P,key);if(P.skin){const T2={w:P.w,h:P.h,mat:P.mat,pid:P.pid,pc:P.pc,fl:P.fl,part:P.part,hidc:P.hidc,hidM:P.hidM,skin:P.skin,skinc:P.skinc,skg:P.skg};T2.base=P.base;shadeAll(T2);P.skinMode=SKIN_ON;}}catch(e){console.error(e);}};
+var _flipProto13b=flipProto;flipProto=function(P){if(P.flip)return P.flip;const Q=_flipProto13b(P);if(P.skin){Q.skin=mirA(P.skin,P.w,P.h);Q.skinc=mirA(P.skinc,P.w,P.h);Q.skg=mirA(P.skg,P.w,P.h);const T2={w:Q.w,h:Q.h,mat:Q.mat,pid:Q.pid,pc:Q.pc,fl:Q.fl,part:Q.part,hidc:Q.hidc,hidM:Q.hidM,skin:Q.skin,skinc:Q.skinc,skg:Q.skg};T2.base=Q.base;shadeAll(T2);Q.skinMode=SKIN_ON;}return Q;};
+function fullRepaint13(T){shadeAll(T);T.px.set(T.base);for(const i of T.hot)T.px[i]=blendHot(T.base[i],T.heat[i]);T.cx.putImageData(T.img,0,0);T.dx0=T.dy0=1e9;T.dx1=T.dy1=-1;}
+var _spawnT13b=spawnTarget;spawnTarget=function(k,x){const T=_spawnT13b(k,x);if(T&&T.P.skin){T.skin=T.P.skin.slice();T.skinc=T.P.skinc;if(T.P.skinMode!==SKIN_ON)fullRepaint13(T);}return T;};
+var _flipT13b=flipT;flipT=function(T){const w=T.w,h=T.h,had=T.skin;const r=_flipT13b(T);if(had){T.skin=mirA(had,w,h);T.skinc=T.P.skinc;fullRepaint13(T);}return r;};
+var _rot13b=rot180;rot180=function(T){const r=_rot13b(T);if(T.skin){T.skin=T.skin.slice().reverse();T.skinc=T.skinc.slice().reverse();T.P.skinc=T.skinc;if(T.P.skg)T.P.skg=T.P.skg.slice().reverse();fullRepaint13(T);}return r;};
+// opening the skin: around destroyed cells, along shell paths inside, and where fires burn
+function openSkin(T,cx,cy,R){const sk=T.skin;if(!sk||sk.length!==T.mat.length)return;const w=T.w,h=T.h;const opened=[];for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){if(dx*dx+dy*dy>R*R+1)continue;const x=cx+dx,y=cy+dy;if(x<0||y<0||x>=w||y>=h)continue;const i=y*w+x;if(!sk[i])continue;if(dx*dx+dy*dy>=R*R-1&&h2(x*3,y*5)<0.4)continue;sk[i]=0;opened.push(x,y);}
+ if(!opened.length)return;for(let k=0;k<opened.length;k+=2){const x=opened[k],y=opened[k+1];reshade(T,x,y);reshade(T,x-1,y);reshade(T,x+1,y);reshade(T,x,y-1);reshade(T,x,y+1);}}
+var _removeCell13b=removeCell;removeCell=function(T,i,noNb){const had=T.skin&&T.mat[i];_removeCell13b(T,i,noNb);if(had&&SKIN_ON){openSkin(T,i%T.w,(i/T.w)|0,3);}};
+let SKT=0;function skinTick(dt){if(!SKIN_ON)return;for(const p of PROJ){if(p.dead)continue;const x0=p._skx===undefined?p.x:p._skx,y0=p._sky===undefined?p.y:p._sky;p._skx=p.x;p._sky=p.y;const L=Math.hypot(p.x-x0,p.y-y0);if(L<0.5)continue;
+  for(const T of targets){if(!T.skin||Math.max(x0,p.x)<T.x||Math.min(x0,p.x)>T.x+T.w||Math.max(y0,p.y)<T.y||Math.min(y0,p.y)>T.y+T.h)continue;const n=Math.min(400,Math.ceil(L/2));const R=(p.w&&p.w.cal>=60)?3:2;
+   for(let s=0;s<=n;s++){const X=Math.floor(lerp(x0,p.x,s/n)-T.x),Y=Math.floor(lerp(y0,p.y,s/n)-T.y);if(X<0||Y<0||X>=T.w||Y>=T.h)continue;if(T.skin[Y*T.w+X])openSkin(T,X,Y,R);}}}
+ SKT+=dt;if(SKT>0.35){SKT=0;for(const f of FIRES){const T=f.T;if(!T||!T.skin)continue;const X=Math.floor(f.x-T.x+rnd(-8,8)),Y=Math.floor(f.y-T.y+rnd(-8,4));openSkin(T,X,Y,2);}}}
+var _update13b=update;update=function(dt,rdt){_update13b(dt,rdt);try{skinTick(dt);}catch(e){console.error(e);}};
+// cutaway toggle in settings
+function setCutaway(on){SKIN_ON=!on;try{localStorage.setItem('spall.cutaway',on?'1':'0');}catch(e){}for(const k in PROTO){const P=PROTO[k];if(P.skin&&P.skinMode!==SKIN_ON){const T2={w:P.w,h:P.h,mat:P.mat,pid:P.pid,pc:P.pc,fl:P.fl,part:P.part,hidc:P.hidc,hidM:P.hidM,skin:P.skin,skinc:P.skinc,skg:P.skg};T2.base=P.base;shadeAll(T2);P.skinMode=SKIN_ON;}}for(const T of targets)if(T.skin)fullRepaint13(T);try{GTHUMB={};}catch(e){}}
+var _renderSettings13=renderSettings;renderSettings=function(){_renderSettings13();const p=$('setP');if(!p)return;const b=document.createElement('button');b.className='srow'+(!SKIN_ON?' on':'');b.innerHTML='<span>Tank cutaway view</span><i>'+(!SKIN_ON?'ON':'OFF')+'</i>';b.onclick=()=>{setCutaway(SKIN_ON);renderSettings();};const done=[...p.querySelectorAll('button')].find(q=>q.textContent.trim()==='Done');if(done)p.insertBefore(b,done);else p.appendChild(b);};
+window.SPALL_SKIN={setCutaway,get on(){return SKIN_ON;}};
+// protos built before these passes existed (boot scene): redo them
+for(const k in PROTO){const P=PROTO[k];try{if(!P.hidc){P.hidc=hidPass13(P);}if(SKINK[k]&&!P.skin)skinPass13(P,k);const T2={w:P.w,h:P.h,mat:P.mat,pid:P.pid,pc:P.pc,fl:P.fl,part:P.part,hidc:P.hidc,hidM:P.hidM,skin:P.skin,skinc:P.skinc,skg:P.skg};T2.base=P.base;shadeAll(T2);P.skinMode=SKIN_ON;}catch(e){console.error(e);}}
+// when crew or loose parts leave a skinned hull, leave dark interior behind (not a see-through hole)
+function backFill13(T,cells){if(!T.skin||!T.P||!T.P.back)return;const B=T.P.back,w=T.w;const PP=T.P.part;const f=i=>{if(!T.mat[i]&&B[i]&&PP&&PP[i]>=10){T.mat[i]=M.INT;T.ke[i]=0;reshade(T,i%w,(i/w)|0);}};if(cells){for(const i of cells)f(i);}else{for(let i=0;i<T.mat.length;i++)f(i);}}
+var _extract13b=extractBody;extractBody=function(T,cells,vx,vy,va,big){const c=cells&&cells.slice?cells.slice():cells;const r=_extract13b(T,cells,vx,vy,va,big);try{if(T&&T.skin)backFill13(T,c);}catch(e){}return r;};
+var _rag2_13b=rag2;rag2=function(T,di,vx,vy,cat,hp){const r=_rag2_13b(T,di,vx,vy,cat,hp);try{if(T&&T.skin)backFill13(T,null);}catch(e){}return r;};
+
+// ================= v13c: Revenant RX-9 redesign — obsidian carapace, liquid-titanium body, armoured clamshell core =================
+_defM11('AEGIS',{solid:1,ke:14,c:'#3a3530',n:2,metal:1,name:'Clamshell armour'});
+_defM11('NCORE',{solid:1,ke:6,c:'#7a5a38',n:3,metal:1,name:'Nanite core'});
+SPECS.revenant={name:'Revenant RX-9',sub:'Self-repairing android · strip the clamshell, then kill the core',build(){const B=new Builder(3.7,5.6,0.55);
+ const ob='#2b2d31',obE='#4a4d53',ti='#a3a8ae',tiD='#6f747a',br='#9a7444',brD='#6e5232',dk='#17181b',vis='#a85a28';
+ const LF=M.LIQF,LM=M.LIQM;
+ const limb=(a,b,wa,wb,col,o)=>taper13(B,LF,a,b,wa,wb,Object.assign({col},o||{}));
+ const piston=(a,b,o)=>{B.line(LF,a[0],a[1],b[0],b[1],3,Object.assign({col:'#c4c8cc'},o||{}));};
+ const joint=(c,r,o)=>{B.circ(LF,c[0],c[1],r,Object.assign({col:dk},o||{}));B.circ(LF,c[0],c[1],r*0.45,Object.assign({col:br},o||{}));};
+ // ---- far side (shaded) ----
+ limb([1.95,2.45],[1.55,1.6],0.26,0.2,'#5d6167');limb([1.55,1.6],[1.95,0.6],0.19,0.14,'#5d6167');B.poly(LM,[[1.95,0.62],[2.1,0.5],[1.75,0.0],[1.25,0.0],[1.35,0.14],[1.8,0.2]],{col:'#202226'});
+ limb([2.05,4.0],[2.35,3.15],0.22,0.17,'#5d6167');limb([2.35,3.15],[2.0,2.35],0.17,0.13,'#5d6167');
+ // ---- spine + fins ----
+ for(let k=0;k<5;k++){const y=2.65+k*0.3;B.poly(LM,[[2.18,y],[2.55+k*0.03,y+0.12],[2.2,y+0.22]],{col:k%2?obE:ob,part:0});}
+ // ---- pelvis + waist (liquid titanium) ----
+ B.poly(LM,[[1.15,2.25],[2.15,2.25],[2.25,2.62],[1.05,2.62]],{col:ob,part:151});B.line(LM,1.12,2.32,2.2,2.32,2,{col:br,part:151,only:[LM]});
+ limb([1.62,2.55],[1.66,3.0],0.42,0.5,ti);for(let k=0;k<4;k++)B.line(LF,1.42,2.62+k*0.1,1.9,2.62+k*0.1,1.6,{col:tiD,only:[LF]});
+ // ---- chest carapace with clamshell core pod ----
+ B.poly(LM,[[1.2,2.92],[2.02,2.92],[2.4,3.45],[2.34,4.08],[1.8,4.36],[1.02,4.28],[0.76,3.78],[0.92,3.22]],{col:ob,part:150});B.poly(LM,[[0.8,3.8],[1.02,4.24],[1.78,4.32],[1.62,3.98],[1.05,3.64]],{col:'#35373c',part:150,only:[LM]});B.path(LM,[[0.82,3.8],[1.05,3.66],[1.62,3.98],[1.78,4.3]],1.4,{col:'#1a1b1e',part:150,only:[LM]});for(const y of [3.02,3.12])B.path(LM,[[1.22,y],[2.0,y]],1.2,{col:'#1a1b1e',part:150,only:[LM]});
+ B.path(LM,[[1.02,4.26],[1.8,4.34],[2.3,4.06]],2.0,{col:obE,part:150,only:[LM]});B.path(LM,[[0.78,3.78],[0.93,3.22],[1.2,2.94]],1.6,{col:obE,part:150,only:[LM]});
+ for(const y of [3.25,3.85])B.path(LM,[[2.0,y],[2.35,y+0.05]],1.4,{col:'#1d1f22',part:150,only:[LM]});
+ const cx=1.2,cy=3.42;
+ B.circ(M.AEGIS,cx,cy,0.36,{col:'#3a342c',part:158});B.poly(M.AEGIS,[[cx-0.4,cy],[cx+0.4,cy],[cx+0.4,cy-0.4],[cx-0.4,cy-0.4]],{col:'#352f28',part:159,only:[M.AEGIS]});
+ B.ring(M.AEGIS,cx,cy,0.31,0.36,{col:br,part:158,only:[M.AEGIS]});B.ring(M.AEGIS,cx,cy,0.31,0.36,{col:brD,part:159,only:[M.AEGIS],not:[]});
+ B.line(M.AEGIS,cx-0.36,cy,cx+0.36,cy,1.6,{col:'#121214',part:158,only:[M.AEGIS]});
+ B.circ(M.NCORE,cx,cy,0.22,{col:'#3f382f',part:240});
+ for(let k=0;k<6;k++){const a=k*Math.PI/3+0.3,b=a+Math.PI/3;B.poly(M.NCORE,[[cx,cy],[cx+Math.cos(a)*0.22,cy+Math.sin(a)*0.22],[cx+Math.cos(b)*0.22,cy+Math.sin(b)*0.22]],{col:k%2?'#4a4237':'#3a342c',part:240});B.line(M.NCORE,cx,cy,cx+Math.cos(a)*0.22,cy+Math.sin(a)*0.22,1.2,{col:'#141414',part:240,only:[M.NCORE]});}
+ B.circ(M.NCORE,cx,cy,0.035,{col:'#8a5a2c',part:240});
+ 
+ for(const a of [0.6,1.6,2.6,3.6,4.6,5.6]){B.circ(M.AEGIS,cx+Math.cos(a)*0.335,cy+Math.sin(a)*0.335,0.022,{col:'#c9a06a',part:a<3.14?158:159,only:[M.AEGIS]});}
+ // ---- neck + hooded helm ----
+ limb([1.55,4.2],[1.52,4.55],0.26,0.22,ti);B.poly(LM,[[1.12,4.26],[1.92,4.3],[1.86,4.5],[1.18,4.46]],{col:obE,part:150});B.line(LM,1.14,4.3,1.9,4.33,1.4,{col:br,part:150,only:[LM]});
+ B.poly(LM,[[1.12,4.48],[1.55,4.35],[1.95,4.48],[2.05,4.88],[1.85,5.28],[1.45,5.43],[1.15,5.23],[1.0,4.88]],{col:ob,part:152});
+ B.poly(LM,[[1.45,5.43],[1.95,5.35],[2.25,5.03],[1.95,5.13]],{col:obE,part:152});
+ B.poly(LM,[[1.0,4.88],[1.15,4.48],[1.38,4.43],[1.3,4.71]],{col:'#202226',part:152});
+ B.poly(M.GLASS,[[0.98,4.91],[1.42,4.85],[1.4,4.92],[1.0,4.97]],{col:'#1a1a1c'});B.line(M.ELEC,1.02,4.92,1.3,4.89,1.6,{col:vis});
+ B.path(LM,[[1.15,5.23],[1.45,5.37],[1.85,5.25]],1.6,{col:br,part:152,only:[LM]});
+ // ---- near leg (digitigrade) ----
+ limb([1.5,2.45],[1.12,1.58],0.34,0.24,ti);limb([1.12,1.58],[1.48,0.58],0.23,0.16,ti);B.line(LF,1.6,2.2,1.32,1.75,2.4,{col:'#55595e'});
+ segPlate(B,153,[1.5,2.45],[1.12,1.58],0.16,0.12,ob,LM,obE);segPlate(B,154,[1.12,1.58],[1.48,0.58],0.13,0.09,ob,LM,obE);
+ joint([1.12,1.58],0.13);joint([1.5,2.45],0.12);joint([1.48,0.58],0.09);
+ B.poly(LM,[[1.5,0.62],[1.62,0.48],[1.3,0.0],[0.62,0.0],[0.72,0.16],[1.25,0.22]],{col:ob,part:155});B.line(LM,0.66,0.06,1.32,0.06,1.6,{col:br,part:155,only:[LM]});
+ // ---- near arm: pauldron, forearm blade ----
+ B.poly(LM,[[0.82,4.25],[1.25,4.45],[1.62,4.2],[1.55,3.78],[1.1,3.7],[0.78,3.9]],{col:ob,part:156});B.path(LM,[[0.8,4.2],[1.25,4.4],[1.58,4.18]],1.8,{col:br,part:156,only:[LM]});
+ limb([1.25,4.02],[0.72,3.92],0.2,0.16,ti);joint([0.72,3.92],0.1);
+ limb([0.72,3.92],[0.22,3.78],0.16,0.13,ti,{part:230});segPlate(B,231,[0.72,3.92],[0.22,3.78],0.1,0.08,ob,LM,obE);
+ B.poly(LF,[[0.26,3.86],[0.2,3.7],[-0.45,3.62],[0.1,3.84]],{col:'#c9cdd1',part:230});B.line(LF,0.15,3.78,-0.4,3.66,1.2,{col:'#e6e2d8',part:230,only:[LF]});
+ MECHGRP.revenant=[[150,'plate',0.7],[151,'plate',0.7],[152,'plate',0.72],[153,'plate',0.72],[154,'plate',0.72],[155,'plate',0.66],[156,'plate',0.72],[231,'plate',0.7],[158,'plate',0.75],[159,'plate',0.75],[230,'limb',0.55]];
+ return B;}};
+// clamshell gating: the core cannot be damaged while either clamshell half is still attached
+var _removeCell13c=removeCell;removeCell=function(T,i,noNb){if(T.h0&&!T.hDead&&T.part[i]===240&&!(T.gone[158]&&T.gone[159])){if(Math.random()<0.05)sparks(T.x+i%T.w,T.y+((i/T.w)|0),-1,-0.3,4,300);return;}return _removeCell13c(T,i,noNb);};
+var _evt13c=null;
+
+// core look: closed iris while the clamshell is on, exposed molten-bronze core once both halves are torn off
+function coreLook(T,open){const w=T.w;let cx=0,cy=0,n=0;for(let i=0;i<T.mat.length;i++)if(T.part[i]===240&&T.mat[i]){cx+=i%w;cy+=(i/w)|0;n++;}if(!n)return;cx/=n;cy/=n;ownArrays(T);
+ for(let i=0;i<T.mat.length;i++){if(T.part[i]!==240||!T.mat[i])continue;const x=i%w,y=(i/w)|0,d=Math.hypot(x-cx,y-cy);let c;if(open){c=d<3?'#c08a48':d<6?'#a8763c':d<9?'#8a6034':'#5a4028';}else{c=T.h0?null:null;}if(open){T.pc[i]=hexPack(c);}else if(T.h0){T.pc[i]=T.h0.pc[i];}reshade(T,x,y);}}
+let CORE_T=0;function coreTick(dt){CORE_T+=dt;if(CORE_T<0.15)return;CORE_T=0;for(const T of targets){if(T.key!=='revenant'||!T.h0||T.hDead)continue;const open=!!(T.gone[158]&&T.gone[159]);if(open!==!!T.coreOpen){T.coreOpen=open;coreLook(T,open);if(open){UI.evt&&UI.evt('CORE EXPOSED',T.name);SND.play('clang',0.8);}else{UI.evt&&UI.evt('CLAMSHELL SEALED',T.name);}}}}
+var _update13c=update;update=function(dt,rdt){_update13c(dt,rdt);try{coreTick(dt);}catch(e){console.error(e);}};
+// nanite tethers: a self-repairing robot never drops floating chunks (they knit back), and blast proximity alone does not pop its plates
+var _detIsl13c=detachIslands;detachIslands=function(T){if(T&&T.h0&&!T.hDead)return;return _detIsl13c(T);};
+var _explode13c=explode;explode=function(X,Y,b,o){const r=_explode13c(X,Y,b,o);for(const T of targets)if(T.h0&&T.mBl)T.mBl=null;return r;};
+
+// ================= v13d: hero + android remodels =================
+// generic hidden-interior: a spec can list materials that stay hidden (take the surface colour) until exposed
+(function(){const _hp=hidPass13;hidPass13=function(P){const sp=SPECS[P.key];if(!sp||!sp.hide)return _hp(P);const H=new Uint8Array(96);for(const m of sp.hide)H[m]=1;P.hidM=H;
+ const w=P.w,h=P.h,N=w*h,mat=P.mat;const col=new Uint32Array(N),q=[];
+ for(let i=0;i<N;i++){const m=mat[i];if(!isSolid[m]||H[m])continue;const x=i%w;for(const j of [x>0?i-1:-1,x<w-1?i+1:-1,i-w,i+w]){if(j<0||j>=N||!H[mat[j]]||col[j])continue;col[j]=P.pc[i]||packMat13(m);q.push(j);}}
+ for(let k=0;k<q.length;k++){const i=q[k],x=i%w;for(const j of [x>0?i-1:-1,x<w-1?i+1:-1,i-w,i+w]){if(j<0||j>=N||!H[mat[j]]||col[j])continue;col[j]=col[i];q.push(j);}}return col;};})();
+var _shadeBase13d=shadeBase13;shadeBase13=function(T,x,y){const P=T.P||T;const H=P.hidM||T.hidM;if(!H)return _shadeBase13d(T,x,y);const i=y*T.w+x,hid=hidOf13(T);const mat=T.mat,w=T.w;
+ if(hid&&hid[i]&&H[mat[i]]&&x>0&&x<w-1&&y>0&&y<T.h-1&&isSolid[mat[i-1]]&&isSolid[mat[i+1]]&&isSolid[mat[i-w]]&&isSolid[mat[i+w]]){const m0=mat[i];if(T.P&&T.pc===T.P.pc)ownArrays(T);const p0=T.pc[i];mat[i]=M.FABRIC;T.pc[i]=hid[i];const c=_shadeCell13(T,x,y);mat[i]=m0;T.pc[i]=p0;return c;}
+ return _shadeCell13(T,x,y);};
+// finishProto/flip pass the proto's hide set to the temp shading object
+(function(){const _f=finishProto;finishProto=function(key){_f(key);};})();
+// ---------- Ironclad Mk VII: full armour livery over every surface ----------
+(function(){const _b=SPECS.ironclad.build;SPECS.ironclad.build=function(){const B=_b.call(this);const D=B.dum[0];const ids=D.ids;const [pT,pP,pH,pTh,pSh,pUa,pFa,pTh2,pSh2,pUa2,pFa2]=ids;const w=B.w;
+ const bb={};for(let i=0;i<B.mat.length;i++){const p=B.part[i];if(ids.indexOf(p)<0)continue;const x=i%w,y=(i/w)|0;const b=bb[p]||(bb[p]=[x,y,x,y,0,0,0]);if(x<b[0])b[0]=x;if(y<b[1])b[1]=y;if(x>b[2])b[2]=x;if(y>b[3])b[3]=y;b[4]+=x;b[5]+=y;b[6]++;}
+ const RED='#8c2a22',REDH='#a53428',GOLD='#b8923a',GOLDH='#d0aa4c',DK='#2a2124',SEAM='#4a1712';
+ const far=new Set([pTh2,pSh2,pUa2,pFa2]);
+ const colOf=(i,p,x,y)=>{const b=bb[p];const fy=(y-b[1])/Math.max(1,b[3]-b[1]),fx=(x-b[0])/Math.max(1,b[2]-b[0]);
+  if(p===pH){if(fx<0.48&&fy>0.32)return fy>0.9?GOLD:GOLDH;return fy<0.2?REDH:RED;}
+  if(p===pT){if(fy>0.86)return GOLD;if(fy<0.12)return REDH;return (fx<0.35&&fy<0.55)?REDH:RED;}
+  if(p===pP)return fy<0.25?GOLD:'#5a1c16';
+  if(p===pTh||p===pTh2)return fy<0.1?GOLD:RED;
+  if(p===pSh||p===pSh2)return fy>0.82?RED:(fy<0.12?DK:GOLD);
+  if(p===pUa||p===pUa2)return fy<0.25?REDH:RED;
+  if(p===pFa||p===pFa2)return fy>0.8?RED:GOLD;return RED;};
+ for(let i=0;i<B.mat.length;i++){const p=B.part[i];if(ids.indexOf(p)<0)continue;const m=B.mat[i];if(!isSolid[m])continue;const x=i%w,y=(i/w)|0;
+  if(m===M.DUMMYB){B.pc[i]=hexPack(far.has(p)?'#3a1410':'#5a1c16');continue;}
+  if(m===M.NANO&&B.pc[i]&&(B.pc[i]===hexPack('#e2d6b0')||B.pc[i]===hexPack('#efe6cc')||B.pc[i]===hexPack('#a89a78')))continue;
+  let c=hexRGB(colOf(i,p,x,y));if(far.has(p))c=c.map(v=>v*0.72);B.pc[i]=pack(c[0],c[1],c[2],255);}
+ // seams between armour sections
+ for(let i=0;i<B.mat.length;i++){const p=B.part[i];if(ids.indexOf(p)<0||!isSolid[B.mat[i]]||B.mat[i]===M.DUMMYB)continue;const x=i%w;if(i>=w&&B.part[i-w]!==p&&ids.indexOf(B.part[i-w])>=0&&isSolid[B.mat[i-w]])B.pc[i]=hexPack(SEAM);}
+ return B;};})();
+// ---------- Endo android: skin and suit fully cover the chrome skeleton until shot ----------
+SPECS.endo.hide=[M.STEEL,M.GUN,M.ELEC];
 
 
 </script></body></html>
