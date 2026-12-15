@@ -3251,5 +3251,61 @@ Object.assign(G8MAP,{ak:['ak','tripod',40],buzz:['buzz','mg',42],ptrd:['ptrd','t
 // ---- hooks ----
 var _update11c=update;update=function(dt,rdt){_update11c(dt,rdt);try{mechTick(dt);heroTick(dt);}catch(e){console.error(e);}};
 
+// ================= v12a: weapon order by calibre, "Buildings" tab, Revenant self-repairing android =================
+(function(){const ORD=['nailgun','ar','pistol','smg','xbow','magnum','ak','dmr','lmg','tracer','minigun','buzz','shotgun','flech','slug','sniper','bmg','hmg','ptrd','amr','auto30','gau','gl','mgl','rail','plasma','apcr','ap88','rpg','tbg','hesh','apfsds','heat','tandem','he','canister','chain','du125','javelin','atgm','cluster','bowl','treb','flamer','laser','tesla','water','c4','thermite','rod'];
+ const oi={};WEAPONS.forEach((w,i)=>oi[w.id]=i);const key=w=>{const k=ORD.indexOf(w.id);return k>=0?k:1000+oi[w.id];};WEAPONS.sort((a,b)=>key(a)-key(b));})();
+for(const s0 of SPAWN){if(s0[0]==='build')s0[1]='Buildings';}
+// ---------- Revenant RX-9: liquid-metal android that repairs itself ----------
+_defM11('LIQM',{solid:1,ke:3,c:'#5b5f64',n:3,metal:1,name:'Liquid-metal plate'});_defM11('LIQF',{solid:1,ke:4,c:'#8a8f95',n:3,metal:1,name:'Liquid-metal frame'});
+SPECS.revenant={name:'Revenant RX-9',sub:'Self-repairing android · shoot the core to stop it',build(){const B=new Builder(3.4,5.3,0.4);const ch='#8a8f95',dk='#26282c',pl='#5b5f64',tr='#a07a4a',far='#4c5056';
+ const seg=(a,b,th,o)=>{B.path(M.LIQF,[a,b],th,Object.assign({col:ch},o||{}));B.path(M.LIQF,[a,b],Math.max(2,th*0.35),Object.assign({col:'#9aa0a6'},o||{}));};
+ const j=(x,y,r,o)=>B.circ(M.LIQF,x,y,r,Object.assign({col:dk},o||{}));
+ seg([1.9,3.9],[2.3,3.0],11,{col:far});seg([2.3,3.0],[2.15,2.15],10,{col:far});seg([1.8,2.3],[1.95,1.2],13,{col:far});seg([1.95,1.2],[2.0,0.12],12,{col:far});B.rect(M.LIQM,1.7,0,0.72,0.15,{col:dk});
+ segPlate(B,170,[1.8,2.3],[1.95,1.2],0.11,0.09,'#45484c',M.LIQM,tr);segPlate(B,171,[1.95,1.2],[2.0,0.12],0.11,0.09,'#45484c',M.LIQM,tr);
+ seg([1.55,2.3],[1.6,3.95],10);for(let k=0;k<4;k++)B.path(M.LIQF,[[1.2,2.95+k*0.24],[1.6,2.9+k*0.24],[2.0,2.95+k*0.24]],4,{col:ch});B.rect(M.LIQF,1.1,2.15,0.95,0.3,{col:'#5e6369'});
+ plate(B,150,[[1.0,2.9],[2.1,2.9],[2.2,3.9],[1.6,4.1],[0.9,3.9]],pl,M.LIQM,tr);plate(B,151,[[1.1,2.25],[2.0,2.25],[2.05,2.8],[1.05,2.8]],pl,M.LIQM,tr);
+ B.circ(M.REACTOR,1.5,3.45,0.21,{col:'#3a3028',part:240});B.circ(M.REACTOR,1.5,3.45,0.14,{col:'#7a5a38',part:240});B.circ(M.REACTOR,1.5,3.45,0.06,{col:'#a8783e',part:240});B.ring(M.LIQM,1.5,3.45,0.19,0.23,{col:tr,part:240});
+ seg([1.6,3.95],[1.58,4.25],6);B.poly(M.LIQF,[[1.2,4.2],[1.95,4.2],[2.0,4.8],[1.6,5.0],[1.15,4.75]],{col:ch});plate(B,152,[[1.1,4.45],[1.5,4.2],[2.0,4.3],[2.05,4.85],[1.7,5.12],[1.3,5.2],[1.1,4.9]],pl,M.LIQM,tr);
+ B.path(M.LIQM,[[1.3,5.18],[1.75,5.28],[2.05,5.05]],4,{col:tr,part:152});B.rect(M.GLASS,1.07,4.52,0.46,0.1,{col:'#1c2227'});B.rect(M.ELEC,1.1,4.54,0.2,0.06,{col:'#b8542a'});
+ seg([1.4,2.3],[1.2,1.2],14);seg([1.2,1.2],[1.25,0.12],13);j(1.4,2.3,0.12);j(1.2,1.2,0.13);B.poly(M.LIQM,[[0.7,0],[1.7,0],[1.6,0.2],[0.85,0.24]],{col:dk});
+ segPlate(B,153,[1.4,2.3],[1.2,1.2],0.13,0.09,pl,M.LIQM,tr);segPlate(B,154,[1.2,1.2],[1.25,0.12],0.13,0.09,pl,M.LIQM,tr);B.circ(M.LIQM,1.08,1.2,0.15,{col:pl,part:155});
+ j(1.2,3.85,0.15);seg([1.2,3.85],[0.85,2.95],11);plate(B,156,[[0.9,4.05],[1.5,4.15],[1.45,3.65],[0.95,3.45],[0.75,3.75]],pl,M.LIQM,tr);
+ seg([0.85,2.95],[0.35,2.55],10);j(0.85,2.95,0.11);B.path(M.LIQM,[[0.35,2.55],[0.05,2.35]],6,{col:'#a9adb2'});B.path(M.LIQM,[[0.05,2.35],[-0.15,2.1]],3,{col:'#c4c7ca'});
+ for(const y of [3.15,3.65])B.path(M.LIQM,[[0.98,y],[2.15,y]],2,{col:'#3c3f43',part:150,only:[M.LIQM]});B.path(M.LIQM,[[1.0,3.85],[1.5,4.02],[2.15,3.85]],2,{col:'#868a8f',part:150,only:[M.LIQM]});for(const p of [[1.3,4.75],[1.6,4.95]])B.path(M.LIQM,[p,[p[0]+0.4,p[1]-0.1]],2,{col:'#7c8085',part:152,only:[M.LIQM]});
+ MECHGRP.revenant=[[150,'plate',0.78],[151,'plate',0.75],[152,'plate',0.75],[153,'plate',0.75],[154,'plate',0.75],[155,'plate',0.7],[156,'plate',0.75],[170,'plate',0.72],[171,'plate',0.72]];return B;}};
+for(const s0 of SPAWN){if(s0[0]==='mech'&&!s0[2].includes('revenant'))s0[2].splice(Math.min(3,s0[2].length),0,'revenant');}
+// ---------- healing factor ----------
+const HEAL={k:{revenant:1},t:0,drops:[]};
+function healInit(T){if(T.h0||!HEAL.k[T.key])return;T.h0={mat:T.mat.slice(),ke:T.ke.slice(),fl:T.fl.slice(),part:T.part.slice(),pc:T.pc.slice()};let n=0,c=0;for(let i=0;i<T.mat.length;i++){if(isSolid[T.mat[i]])n++;if(T.part[i]===240)c++;}T.hN0=n;T.hC0=c||1;T.hBud=n*4;T.hitT=-9;T.hd=T.dmg;T.hL=null;T.hG=[];T.hAcc=0;T.hChk=0;T.hMiss=0;}
+var _spawnT12=spawnTarget;spawnTarget=function(k,x){const T=_spawnT12(k,x);if(T&&HEAL.k[k])healInit(T);return T;};
+var _flipT12=flipT;flipT=function(T){const w=T.w,h=T.h;const r=_flipT12(T);if(T.h0){for(const f of ['mat','ke','fl','part','pc'])T.h0[f]=mirA(T.h0[f],w,h);T.hL=null;T.hG=[];}return r;};
+var _rot12=rot180;rot180=function(T){const r=_rot12(T);if(T.h0){for(const f of ['mat','ke','fl','part','pc'])T.h0[f].reverse();T.hL=null;T.hG=[];}return r;};
+function pxMix(a,b,k){const r=(a&255)*(1-k)+(b&255)*k,g=((a>>>8)&255)*(1-k)+((b>>>8)&255)*k,bl=((a>>>16)&255)*(1-k)+((b>>>16)&255)*k;return ((255<<24)|((bl|0)<<16)|((g|0)<<8)|(r|0))>>>0;}
+const HTINT=hexPack('#c8bca6'),HDARK=hexPack('#3c3a38');
+function healFail(T,why){T.hDead=1;T.hG=[];UI.evt&&UI.evt('NANITE CORE DESTROYED',T.name);report({round:'—',target:T.name,pen:0,res:'REPAIR FAILED',note:why});SND.play('crack',0.9);SND.play('clang',0.7);
+ const cx=T.x+T.w*0.45,cy=T.y+T.h*0.35;for(let k=0;k<14;k++)smokeP(cx+rnd(-30,30),cy+rnd(-30,30),rnd(-20,20),-rnd(20,60),rnd(1,2),rnd(4,8),1);
+ const G=MECHGRP[T.key];if(G){mechInit(T);for(const [id,kind] of G)if(!T.gone[id]&&Math.random()<0.6)mechDetach(T,id,kind,cx,cy);}
+ for(let i=0;i<T.mat.length;i++)if(T.mat[i]&&T.base[i]){T.base[i]=pxMix(T.base[i],HDARK,0.28);T.px[i]=T.base[i];}T.dx0=0;T.dy0=0;T.dx1=T.w-1;T.dy1=T.h-1;}
+function healCell(T,i){const H=T.h0;ownArrays(T);T.mat[i]=H.mat[i];T.ke[i]=H.ke[i];T.fl[i]=H.fl[i];T.part[i]=H.part[i];T.pc[i]=H.pc[i];T.heat[i]=0;const w=T.w,x=i%w,y=(i/w)|0;
+ reshade(T,x,y);reshade(T,x-1,y);reshade(T,x+1,y);reshade(T,x,y-1);reshade(T,x,y+1);if(H.mat[i]){T.px[i]=pxMix(T.base[i],HTINT,0.6);T.hG.push(i,0.55);if(Math.random()<0.18&&HEAL.drops.length<160){const a=rnd(0,6.283),d=rnd(10,26);HEAL.drops.push({x0:T.x+x+Math.cos(a)*d,y0:T.y+y+Math.sin(a)*d,T,x,y,t:0});}}}
+function healTick(dt){HEAL.t+=dt;for(const T of targets){if(!T.h0||T.hDead)continue;const H=T.h0,N=T.mat.length;if(N!==H.mat.length)continue;
+  if(T.dmg!==T.hd){T.hd=T.dmg;T.hitT=HEAL.t;T.hL=null;}
+  if(T.hG.length){const G=T.hG,O=[];for(let k=0;k<G.length;k+=2){const i=G[k],t=G[k+1]-dt;if(!T.mat[i])continue;const x=i%T.w,y=(i/T.w)|0;if(t<=0){T.px[i]=T.heat[i]?blendHot(T.base[i],T.heat[i]):T.base[i];}else{T.px[i]=pxMix(T.base[i],HTINT,0.6*t/0.55);O.push(i,t);}dirty(T,x,y);}T.hG=O;}
+  T.hChk-=dt;if(T.hChk<=0){T.hChk=0.2;let miss=0,core=0;for(let i=0;i<N;i++){if(isSolid[H.mat[i]]&&T.mat[i]!==H.mat[i])miss++;if(T.part[i]===240&&T.mat[i])core++;}T.hMiss=miss;
+   if(core<T.hC0*0.5){healFail(T,'core shot out');continue;}if(miss>T.hN0*0.55){healFail(T,'too much damage to repair');continue;}if(T.hBud<=0){healFail(T,'nanites exhausted');continue;}}
+  if(HEAL.t-T.hitT<1.2)continue;
+  if(!T.hL){const L=[];for(let i=0;i<N;i++)if(T.mat[i]!==H.mat[i])L.push(i);T.hL=L;if(L.length>40&&T.hMiss>40){UI.evt&&UI.evt('SELF-REPAIRING',T.name);SND.play('zap',0.25);}}
+  const L=T.hL;if(!L.length)continue;T.hAcc+=dt*(60+L.length*0.5);let q=T.hAcc|0;if(!q)continue;T.hAcc-=q;const w=T.w;let pass=0;
+  while(q>0&&L.length&&pass<2){let did=0;for(let k=L.length-1;k>=0&&q>0;k--){const i=L[k];if(T.mat[i]===H.mat[i]){L[k]=L[L.length-1];L.pop();continue;}const x=i%w;
+    const nb=(x>0&&T.mat[i-1]===H.mat[i-1]&&H.mat[i-1])||(x<w-1&&T.mat[i+1]===H.mat[i+1]&&H.mat[i+1])||(i>=w&&T.mat[i-w]===H.mat[i-w]&&H.mat[i-w])||(i+w<N&&T.mat[i+w]===H.mat[i+w]&&H.mat[i+w]);
+    if(!nb&&pass===0&&H.mat[i])continue;if(Math.random()<0.35&&pass===0)continue;healCell(T,i);T.hBud--;L[k]=L[L.length-1];L.pop();q--;did++;}if(!did)pass++;}
+  if(!L.length){const G=MECHGRP[T.key];if(G&&T.mg0)for(const [id] of G)if(T.gone[id])delete T.gone[id];T.hL=null;if(T.hMiss>40){UI.evt&&UI.evt('FULLY REPAIRED',T.name);T.hMiss=0;}T.isl=1;}}
+ const D=HEAL.drops;for(let k=D.length-1;k>=0;k--){D[k].t+=dt*2.6;if(D[k].t>=1||!targets.includes(D[k].T))D.splice(k,1);}}
+function healDraw(){const D=HEAL.drops;if(!D.length)return;ctx.fillStyle='#9ea2a5';for(const d of D){const e=d.t*d.t;const x=lerp(d.x0,d.T.x+d.x,e),y=lerp(d.y0,d.T.y+d.y,e);ctx.fillRect(x-1,y-1,2,2);}ctx.fillStyle='#6a6c6e';for(const d of D){const e=Math.max(0,d.t-0.15);const x=lerp(d.x0,d.T.x+d.x,e*e),y=lerp(d.y0,d.T.y+d.y,e*e);ctx.fillRect(x-0.5,y-0.5,1,1);}
+ for(const T of targets){if(!T.h0||T.hDead||!T.hN0)continue;const f=1-T.hMiss/(T.hN0*0.55);if(f>0.985)continue;const bx=T.x+T.w*0.25,by=T.y-10,bw=T.w*0.5;ctx.fillStyle='rgba(20,20,22,0.75)';ctx.fillRect(bx-1,by-1,bw+2,5);ctx.fillStyle='#b08850';ctx.fillRect(bx,by,bw*clamp(f,0,1),3);}}
+var _update12=update;update=function(dt,rdt){_update12(dt,rdt);try{healTick(dt);}catch(e){console.error(e);}};
+var _drawBodies12=drawBodies;drawBodies=function(){_drawBodies12();try{healDraw();}catch(e){}};
+var _clearAll12=clearAll;clearAll=function(q){HEAL.drops.length=0;return _clearAll12(q);};if(window.SPALL_SB)SPALL_SB.clearAll=clearAll;
+
 
 </script></body></html>
