@@ -3398,9 +3398,9 @@ var _rot13=rot180;rot180=function(T){const r=_rot13(T);if(T.P&&T.P.hidc){T.P.hid
 let SKIN_ON=true;try{SKIN_ON=localStorage.getItem('spall.cutaway')!=='1';}catch(e){}
 const SKINK={mbt:'#6c6a4c',tiger:'#7b7154',tseries:'#535d3c',lighttank:'#5b6346',spg:'#6a6950',apc:'#596048',apcslat:'#596048',jltv:'#786f55'};
 function skinPass13(P,key){const paint=SKINK[key];if(!paint||!P.back)return;const w=P.w,h=P.h,N=w*h,sk=new Uint8Array(N);let n=0;
- for(let i=0;i<N;i++){if(P.back[i]&&P.mat[i]){sk[i]=1;n++;}}if(n<50)return;
+ const RX=(typeof ROBSK!=='undefined'&&ROBSK[key])?1:0;for(let i=0;i<N;i++){if(P.back[i]&&P.mat[i]&&!(RX&&(P.part[i]>=100||P.mat[i]===M.HHS||P.mat[i]===M.GLASS||P.mat[i]===M.GUN||P.mat[i]===M.PROJ))){sk[i]=1;n++;}}if(n<50)return;
  {const inn=m=>{const T=MATS[m];return T&&(T.comp||T.dummy||m===M.SEAT||m===M.ELEC||m===M.LINER||m===M.AMMO||m===M.FUEL||m===M.ENGINE||m===M.BRASS||m===M.INT);};const q=[];for(let i=0;i<N;i++)if(sk[i])q.push(i);
-  for(let k=0;k<q.length;k++){const i=q[k],x=i%w;for(const j of [x>0?i-1:-1,x<w-1?i+1:-1,i-w,i+w]){if(j<0||j>=N||sk[j]||!inn(P.mat[j]))continue;sk[j]=1;q.push(j);}}}
+  for(let k=0;k<q.length;k++){const i=q[k],x=i%w;for(const j of [x>0?i-1:-1,x<w-1?i+1:-1,i-w,i+w]){if(j<0||j>=N||sk[j]||!inn(P.mat[j])||(RX&&P.part[j]>=100))continue;sk[j]=1;q.push(j);}}}
  const grp=new Uint8Array(N).fill(255);{const q=[];for(let i=0;i<N;i++)if(sk[i]&&P.part[i]<3){grp[i]=P.part[i];q.push(i);}for(let k=0;k<q.length;k++){const i=q[k],x=i%w;for(const j of [x>0?i-1:-1,x<w-1?i+1:-1,i-w,i+w]){if(j<0||j>=N||!sk[j]||grp[j]!==255)continue;grp[j]=grp[i];q.push(j);}}for(let i=0;i<N;i++)if(grp[i]===255)grp[i]=0;}
  P.skg=grp;
  // one coherent paint per hull / turret, tinted slightly by the vehicle's armour tone
@@ -3546,6 +3546,264 @@ var _shadeBase13d=shadeBase13;shadeBase13=function(T,x,y){const P=T.P||T;const H
  return B;};})();
 // ---------- Endo android: skin and suit fully cover the chrome skeleton until shot ----------
 SPECS.endo.hide=[M.STEEL,M.GUN,M.ELEC];
+
+// ================= v13e: robot & mech remodels (Goliath, Strider, Battle mech, Sentinel) =================
+function piston13(B,a,b,far,o){const p=o||{};const m=[lerp(a[0],b[0],0.55),lerp(a[1],b[1],0.55)];B.path(M.GUN,[a,m],7,Object.assign({col:far?'#1d2023':'#2a2e33'},p));B.path(M.STEEL,[m,b],3,Object.assign({col:far?'#6c7278':'#b3b8bd'},p));B.circ(M.GUN,a[0],a[1],0.075,Object.assign({col:'#17191b'},p));B.circ(M.GUN,b[0],b[1],0.065,Object.assign({col:'#17191b'},p));}
+function vent13(B,x,y,w,h,n,o){const p=o||{};B.rect(M.GUN,x,y,w,h,Object.assign({col:'#1b1d20'},p));for(let k=0;k<n;k++)B.rect(M.HHS,x+0.03,y+h*(k+0.5)/n-0.012,w-0.06,0.026,Object.assign({col:'#474b51'},p));}
+function mark13(B,x,y,s,col,o){const p=Object.assign({col:col||'#c9c1a8'},o||{});B.rect(M.HHS,x,y,0.05*s,0.2*s,p);B.rect(M.HHS,x+0.09*s,y,0.05*s,0.2*s,p);B.poly(M.HHS,[[x+0.2*s,y+0.2*s],[x+0.28*s,y+0.08*s],[x+0.36*s,y+0.2*s],[x+0.36*s,y+0.13*s],[x+0.28*s,y],[x+0.2*s,y+0.13*s]],p);}
+function stripe13(B,P,col,id,mat){B.poly(mat||M.HHS,P,{col,part:id,only:[mat||M.HHS]});}
+function joint13(B,x,y,r,o,far){const p=o||{};B.circ(M.GUN,x,y,r,Object.assign({col:far?'#16181a':'#1f2225'},p));B.ring(M.STEEL,x,y,r*0.42,r*0.62,Object.assign({col:far?'#4e5358':'#7f868c'},p));B.circ(M.GUN,x,y,r*0.22,Object.assign({col:'#2c3034'},p));}
+var ROBSK={goliath:'#5f594a',strider:'#4d5054',mech:'#47513a'};
+for(const k in ROBSK)SKINK[k]=ROBSK[k];
+
+// ---------- GOLIATH: hunched heavy assault mech, sand & gunmetal ----------
+SPECS.goliath.build=function(){const B=new Builder(8.6,9.0,0.9);const FR='#2f3338',FRF='#23262a',A='#887c5c',A2='#5d5644',AT='#a69873',ACC='#8a3a24';
+ const leg=(hip,kn,an,far,ids)=>{const c=far?FRF:FR,a=far?A2:A;
+  piston13(B,[hip[0]+0.5,hip[1]-0.15],[kn[0]+0.42,kn[1]+0.15],far);piston13(B,[kn[0]+0.4,kn[1]-0.2],[an[0]+0.42,an[1]+0.4],far);
+  limbSeg(B,hip,kn,36,c,1);limbSeg(B,kn,an,30,c,1);joint13(B,hip[0],hip[1],0.42,0,far);
+  B.poly(M.HHS,[[an[0]-1.45,0],[an[0]+0.95,0],[an[0]+0.78,0.42],[an[0]+0.15,0.62],[an[0]-0.55,0.58],[an[0]-1.38,0.26]],{col:c});
+  B.rect(M.HHS,an[0]-1.52,0,0.52,0.15,{col:'#1b1d20'});B.rect(M.HHS,an[0]+0.72,0,0.34,0.13,{col:'#1b1d20'});B.rect(M.HHS,an[0]-0.95,0,0.4,0.1,{col:'#1b1d20'});
+  segPlate(B,ids[0],hip,kn,0.36,0.22,a,M.HHS,far?0:AT);segPlate(B,ids[0],[lerp(hip[0],kn[0],0.15),lerp(hip[1],kn[1],0.15)],[lerp(hip[0],kn[0],0.75),lerp(hip[1],kn[1],0.75)],0.16,0.6,far?'#4c4639':A2,M.HHS);
+  segPlate(B,ids[1],kn,an,0.3,0.2,a,M.HHS,far?0:AT);B.poly(M.HHS,[[an[0]-1.4,0.28],[an[0]-0.55,0.6],[an[0]-0.2,0.45],[an[0]-0.9,0.16]],{col:a,part:ids[1]});
+  joint13(B,kn[0],kn[1],0.4,0,far);joint13(B,an[0],an[1],0.28,0,far);
+  plate(B,ids[2],[[kn[0]-0.7,kn[1]+0.3],[kn[0]-0.25,kn[1]+0.55],[kn[0]+0.08,kn[1]+0.05],[kn[0]-0.2,kn[1]-0.5],[kn[0]-0.72,kn[1]-0.32]],a,M.HHS,far?0:AT);
+  if(!far){stripe13(B,[[kn[0]-0.7,kn[1]-0.05],[kn[0]-0.1,kn[1]+0.05],[kn[0]-0.12,kn[1]-0.1],[kn[0]-0.7,kn[1]-0.2]],ACC,ids[2]);mark13(B,lerp(hip[0],kn[0],0.45)-0.55,lerp(hip[1],kn[1],0.45)-0.1,1.1,'#cfc7ad',{part:ids[0],only:[M.HHS]});}};
+ leg([5.0,4.6],[4.3,2.55],[5.0,0.62],1,[160,161,162]);
+ // hip housing
+ B.poly(M.HHS,[[3.5,3.9],[5.7,3.9],[5.95,4.6],[3.3,4.6]],{col:'#25282c'});vent13(B,4.0,4.0,1.2,0.35,3);
+ // torso: hunched wedge
+ const TP=[[1.9,4.4],[6.5,4.3],[7.3,5.2],[7.2,7.2],[6.2,8.0],[3.8,8.1],[2.4,7.5],[1.6,6.0]];B.poly(M.RHA,TP,{col:FR});
+ B.poly(M.INT,[[2.15,4.62],[6.3,4.52],[7.05,5.3],[6.95,7.05],[6.05,7.75],[3.85,7.85],[2.6,7.3],[1.88,6.0]]);
+ B.circ(M.STEEL,5.4,5.8,0.62,{col:'#4b5056'});B.circ(M.REACTOR,5.4,5.8,0.5,{col:'#6b6050'});B.ring(M.REACTOR,5.4,5.8,0.22,0.3,{col:'#a85a28'});B.circ(M.REACTOR,5.4,5.8,0.12,{col:'#b8753a'});
+ B.rect(M.AMMO,3.9,4.8,1.0,0.55,{col:'#c8a043'});B.path(M.COPPER,[[4.8,5.8],[4.4,5.8],[4.4,5.35]],3);B.rect(M.ENGINE,5.9,4.8,0.85,0.5);B.rect(M.FUEL,6.1,6.6,0.6,0.6);
+ seat(B,3.4,6.05,0.8);dummyFig(B,3.4,6.13,0.8,'seat');B.rect(M.ELEC,2.75,5.95,0.3,0.3);
+ B.poly(M.GLASS,[[1.72,6.45],[2.08,7.08],[2.42,6.98],[2.08,6.38]],{col:'#283037'});B.line(M.GUN,1.7,6.42,2.12,7.12,3,{col:'#1b1d20'});
+ // exhaust stacks + back vents
+ for(const x of [6.75,7.05]){B.rect(M.GUN,x,7.0,0.2,1.35,{col:'#26292d'});B.rect(M.GUN,x-0.03,8.3,0.26,0.08,{col:'#151719'});}
+ vent13(B,6.95,5.5,0.3,1.2,5);
+ // plates (layered)
+ plate(B,150,[[1.45,4.6],[2.5,4.08],[4.35,4.08],[4.15,5.55],[2.6,5.95],[1.4,5.62]],A,M.HHS,AT);plate(B,150,[[1.75,4.85],[2.65,4.45],[3.85,4.45],[3.7,5.25],[2.6,5.55],[1.75,5.35]],'#94886a',M.HHS);
+ hazard(B,1.55,4.12,2.7,0.17,M.HHS,{part:150});mark13(B,2.9,4.65,1.2,'#d6cfb6',{part:150,only:[M.HHS]});
+ plate(B,151,[[1.42,5.75],[2.32,5.98],[2.6,6.45],[1.85,6.5],[1.5,6.22]],A,M.HHS,AT);
+ plate(B,152,[[6.6,4.55],[7.45,5.0],[7.55,7.0],[6.95,7.5],[6.62,7.0]],A2,M.HHS);
+ plate(B,153,[[2.45,7.45],[3.8,8.18],[6.25,8.08],[6.95,7.55],[6.1,7.72],[3.9,7.78],[2.72,7.18]],A,M.HHS,AT);stripe13(B,[[4.4,7.95],[5.6,7.93],[5.6,8.05],[4.4,8.07]],ACC,153);
+ // sensor head under a cowl
+ B.poly(M.GUN,[[2.25,7.3],[3.1,7.55],[3.2,8.2],[2.4,8.2]],{col:'#1f2225'});
+ plate(B,154,[[2.15,7.45],[3.25,7.62],[3.4,8.35],[2.75,8.62],[2.08,8.25]],A,M.HHS,AT);B.rect(M.GLASS,2.06,7.82,0.5,0.13,{col:'#1a1e22'});B.rect(M.ELEC,2.1,7.85,0.16,0.07,{col:'#9c4a26'});B.rect(M.ELEC,2.32,7.85,0.08,0.07,{col:'#7a3a20'});
+ B.line(M.STEEL,3.0,8.45,3.35,8.95,2,{col:'#6a7076',part:154});
+ // missile pod (detachable)
+ B.rect(M.GUN,5.0,7.85,0.7,0.25,{col:'#1f2225'});
+ B.poly(M.HHS,[[4.45,8.0],[6.6,8.0],[6.75,8.25],[6.65,8.95],[4.45,8.95]],{col:A2,part:231});B.rect(M.INT,4.55,8.1,1.95,0.75,{part:231});
+ for(let r=0;r<2;r++)for(let c=0;c<5;c++){B.circ(M.GUN,4.72+c*0.36,8.3+r*0.36,0.15,{col:'#191b1e',part:231});B.circ(M.PROJ,4.72+c*0.36,8.3+r*0.36,0.08,{col:'#8a8c86',part:231});}
+ B.rect(M.HHS,4.4,8.9,2.3,0.09,{col:'#2a2d31',part:231});stripe13(B,[[6.35,8.05],[6.6,8.05],[6.65,8.9],[6.35,8.9]],ACC,231);
+ // rotary cannon arm (detachable) with pauldron
+ limbSeg(B,[3.7,6.9],[3.1,5.65],28,FR,1,{part:230});piston13(B,[4.1,6.7],[3.35,5.45],0,{part:230});joint13(B,3.1,5.62,0.3,{part:230});
+ B.poly(M.HHS,[[0.95,5.0],[3.45,5.0],[3.6,5.25],[3.45,6.05],[1.05,6.05],[0.9,5.75]],{col:A,part:230});B.rect(M.INT,1.15,5.15,1.6,0.75,{part:230});B.circ(M.GUN,2.5,5.52,0.32,{col:'#26292d',part:230});for(let k=0;k<5;k++)B.rect(M.BRASS,1.3+k*0.2,5.3,0.1,0.42,{part:230});
+ vent13(B,2.95,5.15,0.4,0.75,4,{part:230});
+ for(let k=0;k<3;k++)B.rect(M.GUN,-0.85,5.28+k*0.2,1.9,0.12,{col:k%2?'#373a3f':'#474b51',part:230});for(const x of [-0.65,0.15,0.75])B.rect(M.GUN,x,5.2,0.18,0.7,{col:'#24272b',part:230});B.rect(M.GUN,-0.9,5.22,0.12,0.66,{col:'#16181a',part:230});
+ plate(B,230,[[2.55,7.65],[4.45,7.78],[4.75,6.95],[4.25,6.3],[2.75,6.42]],A,M.HHS,AT);hazard(B,2.75,6.45,1.5,0.16,M.HHS,{part:230});mark13(B,3.3,6.95,1.1,'#d6cfb6',{part:230,only:[M.HHS]});
+ leg([4.3,4.5],[3.5,2.5],[4.2,0.62],0,[155,156,157]);
+ MECHGRP.goliath=[[150,'plate',0.86],[151,'plate',0.8],[152,'plate',0.86],[153,'plate',0.86],[154,'plate',0.8],[155,'plate',0.84],[156,'plate',0.84],[157,'plate',0.8],[160,'plate',0.84],[161,'plate',0.84],[162,'plate',0.8],[230,'limb',0.7],[231,'limb',0.72]];return B;};
+
+// ---------- STRIDER: armoured quad walker, urban grey with rust-orange markings ----------
+SPECS.strider.build=function(){const B=new Builder(11.0,6.8,1.6);const FR='#303337',FRF='#222528',A='#72757a',A2='#55585c',AT='#8f9297',ACC='#94482a';
+ const leg=(hip,kn,ft,far,id)=>{const c=far?FRF:FR,a=far?A2:A;
+  piston13(B,[hip[0]+(kn[0]<hip[0]?0.3:-0.3),hip[1]+0.35],[lerp(hip[0],kn[0],0.7),lerp(hip[1],kn[1],0.7)+0.18],far);
+  limbSeg(B,hip,kn,24,c,1);limbSeg(B,kn,[lerp(kn[0],ft[0],0.8),lerp(kn[1],ft[1],0.8)],20,c,1);limbSeg(B,[lerp(kn[0],ft[0],0.8),lerp(kn[1],ft[1],0.8)],ft,12,c,0);
+  B.poly(M.HHS,[[ft[0]-0.42,0],[ft[0]+0.42,0],[ft[0]+0.22,0.28],[ft[0]-0.22,0.28]],{col:'#1b1d20'});
+  joint13(B,hip[0],hip[1],0.36,0,far);joint13(B,kn[0],kn[1],0.3,0,far);
+  segPlate(B,id,hip,kn,0.24,0.18,a,M.HHS,far?0:AT);segPlate(B,id,kn,[lerp(kn[0],ft[0],0.55),lerp(kn[1],ft[1],0.55)],0.18,0.14,a,M.HHS,far?0:AT);
+  plate(B,id,[[kn[0]-0.4,kn[1]+0.1],[kn[0],kn[1]+0.45],[kn[0]+0.4,kn[1]+0.1],[kn[0],kn[1]-0.05]],a,M.HHS);
+  if(!far)stripe13(B,[[kn[0]-0.3,kn[1]+0.16],[kn[0]+0.3,kn[1]+0.16],[kn[0]+0.24,kn[1]+0.24],[kn[0]-0.24,kn[1]+0.24]],ACC,id);};
+ leg([2.6,3.6],[1.0,5.15],[0.1,0.15],1,165);leg([7.4,3.6],[8.9,5.15],[9.25,0.15],1,166);
+ // hull
+ const H=[[0.6,3.45],[1.6,3.0],[8.4,3.0],[9.2,3.6],[9.05,4.9],[7.8,5.2],[2.4,5.2],[1.0,4.6]];B.poly(M.RHA,H,{col:FR});
+ B.poly(M.INT,[[0.88,3.52],[1.7,3.2],[8.25,3.2],[8.95,3.7],[8.82,4.72],[7.7,5.0],[2.5,5.0],[1.2,4.5]]);
+ B.rect(M.AMMO,5.6,3.3,1.4,0.5,{col:'#c8a043'});B.rect(M.ENGINE,7.2,3.3,1.1,0.8);B.rect(M.FUEL,4.0,3.3,1.4,0.45);dummyFig(B,2.9,3.75,0.75,'seat');seat(B,2.9,3.68,0.75);
+ B.poly(M.GLASS,[[0.75,4.2],[1.12,4.62],[1.55,4.5],[1.2,4.1]],{col:'#283037'});
+ // belly: sensor blister and vents
+ B.poly(M.GUN,[[3.6,3.0],[6.4,3.0],[6.1,2.75],[3.9,2.75]],{col:'#1f2225'});B.circ(M.GLASS,4.2,2.82,0.1,{col:'#1a1e22'});B.circ(M.ELEC,4.2,2.82,0.04,{col:'#8a4024'});vent13(B,5.0,2.78,0.9,0.18,2);
+ plate(B,150,[[0.35,3.5],[1.4,2.88],[3.0,2.88],[2.8,3.8],[1.4,4.62],[0.5,4.15]],A,M.HHS,AT);plate(B,150,[[0.7,3.55],[1.5,3.1],[2.6,3.1],[2.45,3.65],[1.4,4.2],[0.8,3.95]],'#7d8085',M.HHS);hazard(B,1.5,2.92,1.4,0.15,M.HHS,{part:150});
+ plate(B,151,[[3.0,2.85],[6.0,2.85],[6.0,3.62],[3.0,3.62]],A2,M.HHS,AT);mark13(B,3.3,3.1,1.3,'#c9c1a8',{part:151,only:[M.HHS]});stripe13(B,[[4.4,3.05],[5.8,3.05],[5.8,3.15],[4.4,3.15]],ACC,151);
+ plate(B,152,[[6.1,2.85],[8.5,2.85],[9.45,3.6],[9.25,4.35],[8.6,3.62],[6.1,3.62]],A,M.HHS,AT);vent13(B,8.55,4.05,0.4,0.6,4);
+ // turret
+ B.curPart=1;B.poly(M.RHA,[[3.0,5.15],[6.9,5.15],[7.35,5.6],[6.85,6.2],[3.8,6.2],[2.8,5.7]],{col:FR});B.poly(M.INT,[[3.25,5.3],[6.7,5.3],[7.05,5.6],[6.65,6.02],[3.9,6.02],[3.05,5.68]]);B.rect(M.AMMO,5.0,5.35,1.2,0.4,{col:'#c8a043'});
+ plate(B,153,[[2.6,5.42],[3.25,4.95],[4.35,4.95],[4.15,6.27],[3.45,6.32]],A,M.HHS,AT);plate(B,153,[[4.4,6.08],[6.85,6.08],[7.15,5.7],[7.4,5.8],[6.95,6.3],[4.3,6.3]],A2,M.HHS);
+ for(const y of [5.3,5.62]){B.rect(M.GUN,-1.3,y,4.1,0.15,{col:'#43474d'});B.rect(M.GUN,0.6,y-0.05,0.9,0.25,{col:'#2b2e33'});B.rect(M.GUN,-1.5,y-0.04,0.3,0.23,{col:'#1d1f22'});B.rect(M.GUN,-1.3,y+0.02,0.06,0.11,{col:'#121315'});}
+ // sensor pod with three eyes + antenna + smoke launchers
+ B.poly(M.HHS,[[3.9,6.25],[4.9,6.25],[5.0,6.62],[4.1,6.65]],{col:A2,part:153});for(let k=0;k<3;k++)B.circ(M.GLASS,4.05+k*0.17,6.45,0.06,{col:'#1a1e22',part:153});B.circ(M.ELEC,4.05,6.45,0.03,{col:'#9c4a26',part:153});
+ B.line(M.STEEL,6.3,6.2,6.55,6.78,2,{col:'#70767c'});B.line(M.STEEL,6.7,6.2,6.8,6.55,2,{col:'#70767c'});for(let k=0;k<3;k++)B.circ(M.GUN,5.4+k*0.2,6.2,0.08,{col:'#1d1f22'});
+ B.curPart=0;
+ leg([3.3,3.5],[1.85,4.75],[1.0,0.15],0,167);leg([6.7,3.5],[8.15,4.75],[8.75,0.15],0,168);
+ MECHGRP.strider=[[150,'plate',0.86],[151,'plate',0.86],[152,'plate',0.86],[153,'plate',0.84],[165,'plate',0.8],[166,'plate',0.8],[167,'plate',0.82],[168,'plate',0.82]];return B;};
+
+// ---------- BATTLE MECH: digitigrade brawler, forest green with bone markings ----------
+SPECS.mech.build=function(){const B=new Builder(6.2,6.6,0);const FR='#2c302b',FRF='#20231f',A='#55613f',A2='#414b32',AT='#6f7b56',ACC='#b9b19a';
+ const leg=(hip,kn,an,far,ids)=>{const c=far?FRF:FR,a=far?A2:A;
+  piston13(B,[hip[0]-0.25,hip[1]-0.2],[kn[0]-0.2,kn[1]-0.15],far);piston13(B,[kn[0]-0.3,kn[1]-0.1],[an[0]-0.05,an[1]+0.55],far);
+  limbSeg(B,hip,kn,26,c,1);limbSeg(B,kn,an,22,c,1);joint13(B,hip[0],hip[1],0.34,0,far);joint13(B,kn[0],kn[1],0.3,0,far);joint13(B,an[0],an[1],0.22,0,far);
+  B.poly(M.HHS,[[an[0]-1.0,0],[an[0]+0.55,0],[an[0]+0.42,0.25],[an[0]-0.1,0.42],[an[0]-0.85,0.22]],{col:c});B.poly(M.HHS,[[an[0]+0.35,0.05],[an[0]+0.85,0],[an[0]+0.5,0.28]],{col:c});
+  segPlate(B,ids[0],hip,kn,0.28,0.17,a,M.HHS,far?0:AT);segPlate(B,ids[1],kn,an,0.22,0.15,a,M.HHS,far?0:AT);
+  plate(B,ids[1],[[kn[0]-0.05,kn[1]+0.32],[kn[0]+0.5,kn[1]+0.2],[kn[0]+0.5,kn[1]-0.25],[kn[0]+0.1,kn[1]-0.3]],a,M.HHS);
+  if(!far)stripe13(B,[[an[0]-0.95,0.06],[an[0]-0.2,0.32],[an[0]-0.2,0.38],[an[0]-0.95,0.12]],ACC,ids[1]);};
+ leg([3.6,3.3],[4.35,2.0],[3.5,0.5],1,[160,161]);
+ B.poly(M.HHS,[[2.8,2.85],[4.3,2.85],[4.5,3.3],[2.6,3.3]],{col:'#1f221e'});
+ B.poly(M.RHA,[[1.5,3.1],[4.9,3.0],[5.45,3.7],[5.25,5.3],[2.6,5.55],[1.2,4.65]],{col:FR});B.poly(M.INT,[[1.75,3.26],[4.75,3.18],[5.2,3.78],[5.02,5.1],[2.68,5.32],[1.45,4.6]]);
+ seat(B,2.45,4.0,0.82);B.rect(M.ELEC,1.75,4.0,0.28,0.32);dummyFig(B,2.45,4.08,0.82,'seat');
+ B.circ(M.STEEL,3.9,4.3,0.56,{col:'#4b5056'});B.circ(M.REACTOR,3.9,4.3,0.46,{col:'#7a6c3e'});B.ring(M.REACTOR,3.9,4.3,0.2,0.27,{col:'#b06428'});B.circ(M.REACTOR,3.9,4.3,0.12,{col:'#c08040'});
+ B.path(M.COPPER,[[3.34,4.3],[3.1,4.3],[3.1,3.45]],3);B.rect(M.ENGINE,4.2,3.35,0.5,0.4);
+ // canopy
+ B.poly(M.GLASS,[[1.3,4.62],[2.15,5.42],[2.62,5.33],[1.78,4.5]],{col:'#283037'});B.line(M.GUN,1.95,5.0,2.2,4.78,2,{col:'#1b1d20'});
+ vent13(B,4.95,3.9,0.25,0.9,4);
+ plate(B,150,[[1.1,3.4],[1.85,2.95],[3.05,2.95],[2.95,3.95],[1.75,4.55],[1.12,4.22]],A,M.HHS,AT);plate(B,150,[[1.35,3.5],[1.95,3.15],[2.75,3.15],[2.65,3.75],[1.8,4.2],[1.35,4.0]],'#5f6b47',M.HHS);mark13(B,1.75,3.45,1.0,ACC,{part:150,only:[M.HHS]});
+ plate(B,151,[[3.1,3.05],[4.85,2.98],[5.05,3.75],[3.2,3.88]],A2,M.HHS,AT);stripe13(B,[[3.25,3.55],[4.9,3.5],[4.93,3.6],[3.27,3.65]],ACC,151);
+ plate(B,152,[[5.0,3.35],[5.55,3.8],[5.4,5.0],[5.02,5.2]],A2,M.HHS);
+ plate(B,153,[[2.55,5.38],[5.1,5.18],[5.25,5.48],[2.7,5.72]],A,M.HHS,AT);
+ // shoulder missile box (detachable)
+ B.poly(M.HHS,[[3.25,5.4],[5.05,5.3],[5.15,6.3],[3.35,6.38]],{col:A,part:231});B.poly(M.INT,[[3.38,5.52],[4.95,5.42],[5.02,6.18],[3.45,6.26]],{part:231});
+ for(let r=0;r<2;r++)for(let c=0;c<4;c++){B.circ(M.GUN,3.65+c*0.38,5.7+r*0.34,0.13,{col:'#191b1e',part:231});B.circ(M.PROJ,3.65+c*0.38,5.7+r*0.34,0.07,{col:'#8a8c86',part:231});}
+ B.rect(M.HHS,3.25,6.27,1.95,0.08,{col:'#1f221e',part:231});mark13(B,4.6,5.95,0.9,ACC,{part:231,only:[M.HHS]});
+ leg([3.3,3.3],[3.95,2.0],[3.0,0.5],0,[155,156]);
+ // gun arm (detachable)
+ B.path(M.HHS,[[3.0,4.9],[2.65,4.05]],16,{col:FR,part:230});joint13(B,2.65,4.02,0.2,{part:230});piston13(B,[3.3,4.8],[2.85,3.95],0,{part:230});
+ plate(B,230,[[2.45,5.35],[3.45,5.42],[3.55,4.85],[3.1,4.5],[2.5,4.62]],A,M.HHS,AT);
+ B.rect(M.HHS,0.95,3.76,1.9,0.48,{col:A,part:230});B.rect(M.INT,1.1,3.86,1.55,0.28,{part:230});for(let k=0;k<7;k++)B.rect(M.BRASS,1.2+k*0.2,3.9,0.1,0.18,{part:230});vent13(B,2.35,3.82,0.4,0.36,3,{part:230});
+ B.rect(M.GUN,0.12,3.92,0.85,0.16,{col:'#3d4146',part:230});B.rect(M.GUN,0.05,3.84,0.25,0.32,{col:'#202326',part:230});B.rect(M.GUN,0.55,3.87,0.12,0.26,{col:'#202326',part:230});
+ MECHGRP.mech=[[150,'plate',0.84],[151,'plate',0.84],[152,'plate',0.84],[153,'plate',0.84],[155,'plate',0.8],[156,'plate',0.8],[160,'plate',0.8],[161,'plate',0.8],[230,'limb',0.68],[231,'limb',0.72]];return B;};
+SPECS.mech.sub='Digitigrade brawler · plates break off · reactor core';
+
+// ---------- SENTINEL: graphite armoured android with bone plates & bronze joints ----------
+SPECS.sentinel.build=function(){const B=new Builder(3.6,5.5,0.4);const FRm='#2b2e32',FRf='#1f2124',A='#474a50',A2='#34373b',BONE='#aaa392',BONE2='#7f7a6d',BR='#7a5f38',VIS='#9a3a22';
+ const seg=(a,b,th,col,o)=>{B.path(M.STEEL,[a,b],th,Object.assign({col},o||{}));B.path(M.GUN,[a,b],Math.max(2,th*0.3),Object.assign({col:'#1c1e21'},o||{}));};
+ const jn=(x,y,r,far,o)=>{B.circ(M.GUN,x,y,r,Object.assign({col:far?'#4e3e26':BR},o||{}));B.circ(M.GUN,x,y,r*0.45,Object.assign({col:'#1c1e21'},o||{}));};
+ // far arm + leg
+ seg([1.95,4.0],[2.4,3.1],11,FRf);seg([2.4,3.1],[2.15,2.25],10,FRf);jn(2.4,3.1,0.1,1);B.poly(M.STEEL,[[2.05,2.3],[2.3,2.3],[2.25,2.05],[2.08,2.05]],{col:FRf});
+ seg([1.85,2.4],[2.0,1.25],14,FRf);seg([2.0,1.25],[2.05,0.14],13,FRf);jn(2.0,1.25,0.12,1);B.poly(M.HHS,[[1.72,0],[2.55,0],[2.45,0.2],[1.85,0.24]],{col:'#18191b'});
+ segPlate(B,170,[1.85,2.4],[2.0,1.25],0.24,-0.12,A2,M.HHS);segPlate(B,171,[2.0,1.25],[2.05,0.14],0.22,-0.11,A2,M.HHS);
+ // backpack
+ B.poly(M.HHS,[[2.15,3.2],[2.65,3.3],[2.7,4.25],[2.2,4.35]],{col:A2});vent13(B,2.3,3.4,0.28,0.7,5);B.line(M.STEEL,2.55,4.3,2.75,4.95,2,{col:'#5f656b'});B.circ(M.GUN,2.75,4.95,0.03,{col:'#7a3a20'});
+ // pelvis + spine + abdomen
+ B.poly(M.GUN,[[1.1,2.05],[2.1,2.05],[2.2,2.5],[1.0,2.5]],{col:'#202326'});seg([1.6,2.35],[1.65,4.05],10,FRm);
+ for(let k=0;k<3;k++)B.poly(M.HHS,[[1.12,2.55+k*0.15],[2.05,2.55+k*0.15],[2.08,2.66+k*0.15],[1.1,2.66+k*0.15]],{col:k%2?A2:A,part:151});
+ B.circ(M.REACTOR,1.66,3.55,0.18,{col:'#6b6050'});B.circ(M.REACTOR,1.66,3.55,0.08,{col:'#a87038'});
+ plate(B,151,[[1.0,2.08],[1.6,2.0],[1.7,2.4],[1.05,2.5]],A,M.HHS);stripe13(B,[[1.05,2.28],[1.65,2.22],[1.67,2.28],[1.06,2.34]],BONE,151);
+ // chest: graphite cuirass with bone sternum plate
+ plate(B,150,[[0.85,3.0],[1.45,2.95],[2.2,3.05],[2.35,3.9],[2.1,4.3],[1.2,4.3],[0.8,3.85]],A,M.HHS,'#5c6066');
+ plate(B,150,[[0.98,3.35],[1.5,3.22],[1.85,3.3],[1.8,4.05],[1.1,4.1],[0.92,3.8]],BONE,M.HHS);stripe13(B,[[1.0,3.62],[1.82,3.58],[1.82,3.64],[1.0,3.68]],BONE2,150);
+ mark13(B,1.9,3.35,0.7,'#2a2c30',{part:150,only:[M.HHS]});
+ // neck + head: crested helm, bone faceplate, dim visor
+ piston13(B,[1.55,4.05],[1.55,4.35],0);piston13(B,[1.8,4.05],[1.78,4.35],0);
+ B.poly(M.STEEL,[[1.25,4.3],[2.0,4.3],[2.05,4.95],[1.65,5.12],[1.2,4.9]],{col:FRm});
+ plate(B,152,[[1.18,4.5],[1.55,4.28],[2.1,4.38],[2.15,4.98],[1.62,5.22],[1.15,5.0]],A,M.HHS,'#5c6066');
+ B.poly(M.HHS,[[1.45,5.15],[2.2,5.05],[2.35,5.38],[1.7,5.28]],{col:A2,part:152});
+ plate(B,152,[[1.1,4.42],[1.5,4.32],[1.55,4.78],[1.12,4.82]],BONE,M.HHS);B.rect(M.GLASS,1.08,4.62,0.42,0.1,{col:'#191b1e'});B.rect(M.ELEC,1.12,4.64,0.24,0.06,{col:VIS});vent13(B,1.6,4.42,0.22,0.2,2,{part:152});
+ // near leg
+ seg([1.45,2.35],[1.25,1.25],15,FRm);seg([1.25,1.25],[1.3,0.14],14,FRm);jn(1.45,2.35,0.14);piston13(B,[1.65,2.0],[1.5,1.05],0);piston13(B,[1.5,1.05],[1.55,0.35],0);jn(1.25,1.25,0.13);
+ B.poly(M.HHS,[[0.62,0],[1.75,0],[1.68,0.22],[1.1,0.3],[0.75,0.2]],{col:'#1d1f22'});B.rect(M.HHS,0.6,0,0.3,0.07,{col:BONE2});
+ segPlate(B,153,[1.45,2.35],[1.25,1.25],0.15,0.09,A,M.HHS,'#5c6066');segPlate(B,153,[1.45,2.35],[1.25,1.25],0.2,-0.11,A2,M.HHS);segPlate(B,154,[1.25,1.25],[1.3,0.14],0.15,0.09,A,M.HHS,'#5c6066');segPlate(B,154,[1.25,1.25],[1.3,0.14],0.19,-0.1,A2,M.HHS);
+ stripe13(B,[[1.0,0.7],[1.2,0.7],[1.2,1.0],[1.0,1.0]],BONE,154);
+ plate(B,155,[[0.98,1.5],[1.25,1.52],[1.32,1.05],[1.05,0.98],[0.92,1.2]],A,M.HHS,'#5c6066');stripe13(B,[[0.95,1.22],[1.3,1.24],[1.3,1.3],[0.95,1.28]],BONE,155);
+ // near arm: layered pauldron, bronze elbow, rifle forearm (detachable)
+ jn(1.25,3.95,0.16);seg([1.25,3.95],[0.85,3.0],12,FRm);segPlate(B,156,[1.25,3.95],[0.85,3.0],0.2,-0.1,A2,M.HHS);
+ plate(B,156,[[0.72,4.4],[1.62,4.5],[1.78,3.98],[1.42,3.55],[0.85,3.58],[0.62,3.95]],A,M.HHS,'#5c6066');plate(B,156,[[0.8,4.28],[1.5,4.36],[1.6,4.0],[1.3,3.72],[0.85,3.75]],A2,M.HHS);stripe13(B,[[0.75,4.18],[1.58,4.26],[1.6,4.32],[0.74,4.24]],BONE,156);
+ seg([0.85,3.0],[0.3,2.75],11,FRm,{part:230});jn(0.85,3.0,0.12,0,{part:230});
+ B.poly(M.HHS,[[-0.38,2.62],[0.5,2.6],[0.58,2.82],[0.45,2.95],[-0.3,2.9]],{col:A,part:230});B.rect(M.GUN,-0.42,2.7,0.16,0.14,{col:'#16181a',part:230});B.rect(M.HHS,-0.15,2.86,0.5,0.06,{col:BONE,part:230});vent13(B,0.05,2.66,0.3,0.16,2,{part:230});B.rect(M.ELEC,0.42,2.68,0.05,0.12,{col:VIS,part:230});
+ MECHGRP.sentinel=[[150,'plate',0.86],[151,'plate',0.84],[152,'plate',0.84],[153,'plate',0.84],[154,'plate',0.84],[155,'plate',0.8],[156,'plate',0.84],[170,'plate',0.8],[171,'plate',0.8],[230,'limb',0.65]];return B;};
+SPECS.sentinel.sub='5 m android · graphite plates over a steel frame';
+
+// ================= v13f: Paragon & Bulwark redesigns =================
+function partBB13(B,ids){const w=B.w,bb={};for(let i=0;i<B.mat.length;i++){const p=B.part[i];if(ids.indexOf(p)<0)continue;const x=i%w,y=(i/w)|0;const b=bb[p]||(bb[p]=[x,y,x,y,0,0,0]);if(x<b[0])b[0]=x;if(y<b[1])b[1]=y;if(x>b[2])b[2]=x;if(y>b[3])b[3]=y;b[4]+=x;b[5]+=y;b[6]++;}for(const p in bb){bb[p][4]/=bb[p][6];bb[p][5]/=bb[p][6];}return bb;}
+function setC13(B,i,hex,f){let c=hexRGB(hex);if(f&&f!==1)c=c.map(v=>v*f);B.pc[i]=pack(c[0],c[1],c[2],255);}
+// ---------- PARAGON: midnight flight suit, bronze piping, burgundy cape, original chevron crest ----------
+(function(){const _b=SPECS.paragon.build;SPECS.paragon.build=function(){const B=_b.call(this);const D=B.dum[0];const ids=D.ids;const [pT,pP,pH,pTh,pSh,pUa,pFa,pTh2,pSh2,pUa2,pFa2]=ids;const w=B.w;const bb=partBB13(B,ids);
+ const far=new Set([pTh2,pSh2,pUa2,pFa2]);const N='#30333b',N2='#23262c',GD='#a8843a',CR='#6e2320',CR2='#521a18',BT='#4a3a26',SK='#c39478',HR='#1c1a1a';
+ for(let i=0;i<B.mat.length;i++){const p=B.part[i];if(ids.indexOf(p)<0||B.mat[i]!==M.HERO)continue;const x=i%w,y=(i/w)|0,b=bb[p];const fy=(y-b[1])/Math.max(1,b[3]-b[1]),fx=(x-b[0])/Math.max(1,b[2]-b[0]);let c=N;
+  if(p===pH)c=fy<0.3||(fx>0.62&&fy<0.6)?HR:SK;
+  else if(p===pT){c=fx>0.72?N2:N;if(fy<0.07)c=GD;if(Math.abs(fx-0.72)<0.05)c=GD;}
+  else if(p===pP)c=fy<0.3?GD:(fx>0.7?N2:N);
+  else if(p===pTh||p===pTh2)c=Math.abs(fx-0.7)<0.06?GD:(fx>0.7?N2:N);
+  else if(p===pSh||p===pSh2)c=fy>0.38?(fx>0.65?'#2a2219':BT):(fy>0.3?GD:N);
+  else if(p===pUa||p===pUa2)c=fx>0.68?N2:N;
+  else if(p===pFa||p===pFa2){const t=Math.abs(b[5]-y)<1?0.5:fy;c=(fy<0.18||fy>0.82)?BT:(Math.abs(fy-0.5)<0.07?GD:N);}
+  setC13(B,i,c,far.has(p)?0.72:1);}
+ // crest: bronze chevron with burgundy field
+ const tb=bb[pT];if(tb){const cx=Math.round(tb[4]-2),cy=Math.round(tb[1]+(tb[3]-tb[1])*0.28);for(let dy=-4;dy<=5;dy++)for(let dx=-5;dx<=5;dx++){const i=(cy+dy)*w+cx+dx;if(B.mat[i]!==M.HERO)continue;const v=Math.abs(dx)*0.9+dy;
+   if(Math.abs(dx)+Math.abs(dy-0.5)>6.2)continue;let c=null;if(Math.abs(Math.abs(dx)-(4-dy)*0.9)<1.0&&dy>=0&&dy<=4)c=GD;else if(Math.abs(Math.abs(dx)-(1-dy)*0.9)<1.0&&dy>=-3&&dy<=1&&Math.abs(dx)<=3)c='#8a6a30';if(c)setC13(B,i,c);}}
+ // cape: deep folds
+ for(let i=0;i<B.mat.length;i++){if(B.mat[i]!==M.FABRIC)continue;const x=i%w,y=(i/w)|0;const f=0.78+0.22*Math.sin(x*0.55+y*0.12);setC13(B,i,(x+y)%23===0?CR2:CR,f);}
+ return B;};})();
+// ---------- BULWARK: segmented tactical armour, bronze-rimmed shield with an arrowhead crest ----------
+(function(){const _b=SPECS.bulwark.build;SPECS.bulwark.build=function(){const B=_b.call(this);const D=B.dum[0];const ids=D.ids;const [pT,pP,pH,pTh,pSh,pUa,pFa,pTh2,pSh2,pUa2,pFa2]=ids;const w=B.w;const bb=partBB13(B,ids);
+ const far=new Set([pTh2,pSh2,pUa2,pFa2]);const S='#2f3544',S2='#252a37',PL='#4b5363',PL2='#5a6273',RD='#6a2722',BN='#bdb5a2',LE='#3b2c22',SK='#b88a6c',VI='#15171b';
+ for(let i=0;i<B.mat.length;i++){const p=B.part[i];if(ids.indexOf(p)<0)continue;const m=B.mat[i];if(!isSolid[m])continue;if(m===M.DUMMYB){setC13(B,i,'#1c1f26');continue;}if(!(MATS[m]&&MATS[m].dummy))continue;
+  const x=i%w,y=(i/w)|0,b=bb[p];const fy=(y-b[1])/Math.max(1,b[3]-b[1]),fx=(x-b[0])/Math.max(1,b[2]-b[0]);let c=S;
+  if(p===pH){c=fy<0.52?PL:(fx<0.62?SK:PL);if(fy>=0.4&&fy<0.54&&fx<0.6)c=VI;if(fy<0.1)c=PL2;if(fy>0.88&&fx<0.62)c=PL;}
+  else if(p===pT){if(fy<0.55)c=(fy<0.08?PL2:PL);else c=((y-b[1])%4===0)?S2:S;if(fx>0.8)c=RD;if(fy<0.5&&Math.abs(fx-0.35)<0.06)c=BN;}
+  else if(p===pP){c=fy<0.3?LE:S;if(fy<0.3&&Math.abs(fx-0.3)<0.08)c=BN;if(fy>=0.3&&fx>0.75)c=RD;}
+  else if(p===pTh||p===pTh2){c=fx>0.78?RD:S;if(fy>0.86)c=PL;}
+  else if(p===pSh||p===pSh2){c=fy>0.5?LE:(fy<0.16?PL:S);}
+  else if(p===pUa||p===pUa2){c=fy<0.38?(fy<0.06?PL2:PL):S;}
+  else if(p===pFa||p===pFa2){c=fy>0.55?LE:S;}
+  setC13(B,i,c,far.has(p)?0.72:1);}
+ // shield redraw (same STAR material, bullets still ricochet)
+ const sx=-0.32,sy=1.2,o={only:[M.STAR]};B.circ(M.STAR,sx,sy,0.42,Object.assign({col:'#868d95'},o));B.ring(M.STAR,sx,sy,0.35,0.42,Object.assign({col:'#7a5f38'},o));B.ring(M.STAR,sx,sy,0.2,0.24,Object.assign({col:'#3a3e44'},o));B.circ(M.STAR,sx,sy,0.1,Object.assign({col:'#a3aab0'},o));
+ for(let k=0;k<10;k++){const a=k*Math.PI/5;B.circ(M.STAR,sx+Math.cos(a)*0.385,sy+Math.sin(a)*0.385,0.022,Object.assign({col:'#b9a47a'},o));}
+ B.poly(M.STAR,[[sx-0.15,sy-0.12],[sx,sy+0.17],[sx+0.15,sy-0.12],[sx+0.08,sy-0.12],[sx,sy+0.03],[sx-0.08,sy-0.12]],Object.assign({col:'#6a2722'},o));
+ B.poly(M.STAR,[[sx-0.3,sy+0.05],[sx-0.36,sy+0.0],[sx-0.3,sy-0.05]],Object.assign({col:'#6a2722'},o));B.poly(M.STAR,[[sx+0.3,sy+0.05],[sx+0.36,sy+0.0],[sx+0.3,sy-0.05]],Object.assign({col:'#6a2722'},o));
+ return B;};SPECS.bulwark.sub='Shield hero · alloy shield, segmented armour';})();
+
+// ================= v13g: civilian vehicle remodels (painted bodies, tinted glass, lights, alloys) =================
+var _carBody13=carBody;carBody=function(B,BP,o){_carBody13(B,BP,o);B._wins=(B._wins||[]).concat(o.windows||[]);B._paint=o.paint;};
+var _tyre13=tyre;tyre=function(B,cx,cy,r,rim,o){_tyre13(B,cx,cy,r,rim,o);o=o||{};const R=r*(rim||0.6);B.circ(M.STEEL,cx,cy,R,Object.assign({col:'#8e949a'},o));B.circ(M.GUN,cx,cy,R*0.86,Object.assign({col:'#25282c'},o));
+ for(let k=0;k<5;k++){const a=k*Math.PI*2/5+0.3;B.line(M.STEEL,cx+Math.cos(a)*R*0.2,cy+Math.sin(a)*R*0.2,cx+Math.cos(a)*R*0.86,cy+Math.sin(a)*R*0.86,Math.max(2,R*PPM*0.22),Object.assign({col:'#a3a9ae'},o));}
+ B.circ(M.STEEL,cx,cy,R*0.24,Object.assign({col:'#6d7379'},o));B.circ(M.GUN,cx,cy,R*0.09,Object.assign({col:'#1d1f22'},o));};
+function pip13(px,py,P){let c=false;for(let a=0,b=P.length-1;a<P.length;b=a++){const xi=P[a][0],yi=P[a][1],xj=P[b][0],yj=P[b][1];if(((yi>py)!==(yj>py))&&(px<(xj-xi)*(py-yi)/(yj-yi)+xi))c=!c;}return c;}
+const CARX={
+ sedan:B=>{lamps13(B,0.0,0.56,4.62,0.66,'#7e2622');B.poly(M.PLASTIC,[[1.72,0.98],[1.6,1.06],[1.74,1.1]],{col:'#1d1f22'});},
+ police:B=>{lamps13(B,0.0,0.56,4.62,0.66,'#7e2622');B.poly(M.PLASTIC,[[1.72,0.98],[1.6,1.06],[1.74,1.1]],{col:'#1d1f22'});for(const c of [[0.9,0.31],[3.8,0.31]]){B.circ(M.AIR,c[0],c[1],0.37,{only:[M.INT,M.SHEET,M.ENGINE,M.FUEL,M.STEEL]});tyre(B,c[0],c[1],0.31,0.62);}},
+ pickup:B=>{lamps13(B,0.0,0.72,5.3,0.86,'#7e2622');B.poly(M.PLASTIC,[[1.86,1.14],[1.74,1.22],[1.88,1.26]],{col:'#1d1f22'});},
+ bus:B=>{B.rect(M.GLASS,0.02,0.6,0.12,0.18,{col:'#d6d0bd'});B.rect(M.GLASS,0.02,0.5,0.12,0.06,{col:'#a8682a'});B.rect(M.GLASS,11.9,0.6,0.1,0.25,{col:'#7e2622'});B.rect(M.TRIM,0.0,0.38,0.2,0.12,{col:'#202225'});},
+ tanker:B=>{for(let i=0;i<B.mat.length;i++)if(B.mat[i]===M.FUEL)B.back[i]=1;B.rect(M.GLASS,0.1,0.95,0.1,0.14,{col:'#d6d0bd'});},
+ truck:B=>{},
+};
+function lamps13(B,fx,fy,rx,ry,tail){B.poly(M.GLASS,[[fx,fy],[fx+0.2,fy+0.02],[fx+0.24,fy+0.12],[fx+0.03,fy+0.12]],{col:'#d4cebb'});B.rect(M.GLASS,fx+0.05,fy+0.03,0.08,0.06,{col:'#a9a594'});B.rect(M.GLASS,fx+0.02,fy-0.07,0.14,0.05,{col:'#a8682a'});
+ B.rect(M.PLASTIC,fx+0.0,fy-0.24,0.12,0.14,{col:'#17181a'});for(let k=0;k<3;k++)B.rect(M.TRIM,fx+0.0,fy-0.22+k*0.045,0.12,0.015,{col:'#4a4d51'});
+ B.poly(M.GLASS,[[rx-0.05,ry-0.04],[rx+0.08,ry-0.04],[rx+0.08,ry+0.12],[rx-0.08,ry+0.12]],{col:tail});B.rect(M.GLASS,rx-0.04,ry-0.01,0.1,0.03,{col:'#a8682a'});}
+const CARI={};
+for(const k in CARX){const sp=SPECS[k];if(!sp)continue;const _b=sp.build;sp.build=function(){const B=_b.call(this);try{CARX[k](B);
+  const w=B.w,h=B.h,win=new Uint8Array(w*h),seams=[];
+  for(const W of (B._wins||[])){const P=W.map(p=>[B.X(p[0]),B.Y(p[1])]);let x0=1e9,x1=-1e9;for(const p of P){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);}seams.push(Math.round(x0)-2,Math.round(x1)+2);
+   for(let y=0;y<h;y++)for(let x=Math.max(0,Math.floor(x0)-1);x<=Math.min(w-1,Math.ceil(x1)+1);x++)if(pip13(x+0.5,y+0.5,P))win[y*w+x]=1;}
+  for(let i=0;i<w*h;i++){if(!win[i])continue;const x=i%w,y=(i/w)|0;const m=B.mat[i];if(m===M.AIR){B.mat[i]=M.GLASS;B.ke[i]=MATS[M.GLASS].ke;B.pid[i]=60000;const s=((x+y*0.6)%38);setC13(B,i,s<4?'#3c434b':'#262c33');}else if(MATS[m]&&MATS[m].dummy||m===M.SEAT||m===M.DUMMYB){const c=B.pc[i]||packMat13(m);B.pc[i]=pack((c&255)*0.55+12,((c>>>8)&255)*0.55+14,((c>>>16)&255)*0.55+17,255);}}
+  CARI[k]={win,seams,paint:B._paint||'#8a8f94',w,h,liv:k==='police'?[[B.X(1.5),B.Y(0.88),B.X(3.9),B.Y(0.4),'#e2ded4']]:k==='bus'?[[B.X(0),B.Y(1.0),B.X(12),B.Y(0.86),'#2d2f33']]:[]};
+ }catch(e){console.error(e);}return B;};}
+function carSkin13(P,key){const I=CARI[key];if(!I||I.w!==P.w||!P.back)return;const w=P.w,h=P.h,N=w*h,mat=P.mat,sk=new Uint8Array(N);
+ const bad=new Uint8Array(96);for(const m of [M.GLASS,M.RUBBER,M.PLASTIC,M.AIR])bad[m]=1;
+ // wheel parts: steel/gun components touching rubber stay visible
+ const wheel=new Uint8Array(N);{const q=[];for(let i=0;i<N;i++)if(mat[i]===M.RUBBER){wheel[i]=1;q.push(i);}for(let k=0;k<q.length;k++){const i=q[k],x=i%w;for(const j of [x>0?i-1:-1,x<w-1?i+1:-1,i-w,i+w]){if(j<0||j>=N||wheel[j])continue;const m=mat[j];if(m===M.STEEL||m===M.GUN||m===M.TRIM||m===M.RUBBER){wheel[j]=1;q.push(j);}}}}
+ for(let i=0;i<N;i++){const m=mat[i];if(!m||bad[m]||wheel[i]||I.win[i])continue;if((P.back[i]&&(m!==M.TRIM||true))||m===M.SHEET||(key==='truck'&&m===M.ALU))sk[i]=1;}
+ // colour: flood from outer body panels
+ const col=new Uint32Array(N),q=[];for(let i=0;i<N;i++){if(!sk[i])continue;const m=mat[i];if(m!==M.SHEET&&m!==M.ALU)continue;const x=i%w;let out=false;for(const j of [x>0?i-1:-1,x<w-1?i+1:-1,i-w,i+w]){if(j<0||j>=N||(!mat[j]&&!P.back[j])){out=true;break;}}if(out){col[i]=P.pc[i]||packMat13(m);q.push(i);}}
+ for(let k=0;k<q.length;k++){const i=q[k],x=i%w;for(const j of [x>0?i-1:-1,x<w-1?i+1:-1,i-w,i+w]){if(j<0||j>=N||!sk[j]||col[j])continue;col[j]=col[i];q.push(j);}}
+ const pc0=hexPack(I.paint);for(let i=0;i<N;i++)if(sk[i]&&!col[i])col[i]=pc0;
+ for(const L of I.liv){const c=hexPack(L[4]);for(let y=Math.max(0,Math.round(L[1]));y<Math.min(h,Math.round(L[3]));y++)for(let x=Math.max(0,Math.round(L[0]));x<Math.min(w,Math.round(L[2]));x++){const i=y*w+x;if(sk[i])col[i]=c;}}
+ const g=new Uint8Array(N);for(let i=0;i<N;i++)if(sk[i])g[i]=7;
+ P.skin=sk;P.skinc=col;P.skg=g;P.seams=I.seams;}
+var _shadeCell13g=shadeCell;shadeCell=function(T,x,y){const sk=SKIN_ON?skinOf(T):null;const w=T.w,i=y*w+x;if(!sk||!sk[i]||!T.mat[i])return _shadeCell13g(T,x,y);const pa=T.skg||(T.P&&T.P.skg);if(!pa||pa[i]!==7)return _shadeCell13g(T,x,y);
+ const sc=T.skinc||(T.P&&T.P.skinc);if(!sc||sc.length!==T.mat.length)return _shadeCell13g(T,x,y);const c=sc[i];let r=c&255,g=(c>>>8)&255,b=(c>>>16)&255;const h=T.h;
+ let du=0,dd=0,dl=0,dr=0;{let j=i-w;while(du<70&&y-du>0&&sk[j]){du++;j-=w;}j=i+w;while(dd<70&&y+dd<h-1&&sk[j]){dd++;j+=w;}j=i-1;while(dl<30&&x-dl>0&&sk[j]){dl++;j--;}j=i+1;while(dr<30&&x+dr<w-1&&sk[j]){dr++;j++;}}
+ const wy=du+dd+1,f=du/wy;let k=(h2(x,y)-0.5)*3;const L=(r+g+b)/3,dark=L<60;
+ k+=(0.5-f)*22;if(du===0)k+=24;else if(du<=2)k+=10;if(dd===0)k-=26;else if(dd<=2)k-=12;if(dl===0)k+=6;if(dr===0)k-=12;
+ if(f>0.32&&f<0.4)k+=dark?16:10;if(f>0.4&&f<0.43)k-=6;
+ const S=T.seams||(T.P&&T.P.seams)||[];const fl=T.flipX||0;for(const s of S){const sx=s;if(x===sx&&du>3&&dd>3){k-=24;break;}if(x===sx+1&&du>3&&dd>3){k+=7;break;}if(x>=sx+5&&x<=sx+9&&Math.abs(du-Math.round(wy*0.34))<=1&&wy>18){r=r*0.4+90;g=g*0.4+92;b=b*0.4+95;break;}}
+ if(dd<7&&wy>14){const t=(7-dd)/7*0.35;r=r*(1-t)+58*t;g=g*(1-t)+50*t;b=b*(1-t)+42*t;}
+ if(h2(x*5+1,y*9+2)>0.996)k+=18;
+ if(T.fl[i]&FL_SCORCH){r=r*0.45+8;g=g*0.42+6;b=b*0.4+5;}
+ return pack(r+k,g+k,b+k,255);};
+var _finishProto13g=finishProto;finishProto=function(key){_finishProto13g(key);const P=PROTO[key];if(!P||!CARI[key])return;try{carSkin13(P,key);if(P.skin){const T2={w:P.w,h:P.h,mat:P.mat,pid:P.pid,pc:P.pc,fl:P.fl,part:P.part,hidc:P.hidc,hidM:P.hidM,skin:P.skin,skinc:P.skinc,skg:P.skg,seams:P.seams};T2.base=P.base;shadeAll(T2);P.skinMode=SKIN_ON;}}catch(e){console.error(e);}};
+var _flipProto13g=flipProto;flipProto=function(P){if(P.flip)return P.flip;const Q=_flipProto13g(P);if(P.seams&&!Q.seams){Q.seams=P.seams.map(s=>P.w-1-s);const T2={w:Q.w,h:Q.h,mat:Q.mat,pid:Q.pid,pc:Q.pc,fl:Q.fl,part:Q.part,hidc:Q.hidc,hidM:Q.hidM,skin:Q.skin,skinc:Q.skinc,skg:Q.skg,seams:Q.seams};T2.base=Q.base;shadeAll(T2);}return Q;};
+// force rebuild of any boot-time protos for remodelled keys not currently on the field
+for(const k of ['goliath','strider','mech','sentinel','paragon','bulwark','sedan','police','pickup','bus','tanker','truck']){if(PROTO[k]&&!targets.some(T=>T.key===k)){delete PROTO[k];}}
 
 
 </script></body></html>
