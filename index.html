@@ -5004,5 +5004,628 @@ function robotDraw14(){
 }
 var _drawTargets14m=drawTargets;drawTargets=function(){_drawTargets14m();try{robotDraw14();}catch(e){console.error(e);}};
 
+// ================= v15a: reshape instead of shatter — brittle things crack in place, severed pieces sag and stay with the object, impacts dent & crumple =================
+// ---- brittle glass / porcelain / ice: a bullet hole plus crack lines; the pane stays in place instead of bursting into shards ----
+const CRACK15=hexPack('#e9edf0'),CRACKD15=hexPack('#6d7680');
+function crackLine15(T,x0,y0,a,len,gm){const w=T.w;let x=x0,y=y0;for(let s=0;s<len;s++){x+=Math.cos(a);y+=Math.sin(a);a+=rnd(-0.28,0.28);const xi=Math.round(x),yi=Math.round(y);if(xi<0||yi<0||xi>=w||yi>=T.h)return;
+  const i=yi*w+xi;if(T.mat[i]!==gm){if(!T.mat[i]||T.mat[i]===M.INT)continue;return;}
+  T.px[i]=CRACK15;dirty(T,xi,yi);if(xi+1<w&&T.mat[i+1]===gm&&Math.random()<0.5){T.px[i+1]=CRACKD15;dirty(T,xi+1,yi);}}}
+shatter=function(T,i,ux,uy){const w=T.w,x0=i%w,y0=(i/w)|0;const gm=T.mat[i];if(!gm)return;const R=2.3;
+ for(let y=y0-3;y<=y0+3;y++)for(let x=x0-3;x<=x0+3;x++){if(x<0||y<0||x>=w||y>=T.h)continue;const j=y*w+x;if(T.mat[j]!==gm)continue;const d=Math.hypot(x-x0,y-y0);if(d>R+(h2(x,y)-0.5)*1.2)continue;
+  if(Math.random()<0.35)addP(P_DEB,T.x+x,T.y+y,ux*rnd(20,70)+rnd(-30,30),-rnd(10,70),rnd(1,2),1,0,gm===M.GLASS?hexPack('#c9d2da'):T.base[j]);removeCell(T,j,true);}
+ const n=6+((Math.random()*4)|0),ph=Math.random()*6.283;for(let k=0;k<n;k++){const a=ph+k/n*6.283+rnd(-0.3,0.3);crackLine15(T,x0+Math.cos(a)*R,y0+Math.sin(a)*R,a,rnd(6,15),gm);}
+ // concentric ring cracks
+ for(let k=0;k<10;k++){const a=Math.random()*6.283,rr=R+rnd(3,6);const xi=Math.round(x0+Math.cos(a)*rr),yi=Math.round(y0+Math.sin(a)*rr);if(xi<0||yi<0||xi>=w||yi>=T.h)continue;const j=yi*w+xi;if(T.mat[j]===gm){T.px[j]=CRACK15;dirty(T,xi,yi);}}
+ for(let y=y0-4;y<=y0+4;y++)for(let x=x0-4;x<=x0+4;x++)if(x>=0&&y>=0&&x<w&&y<T.h&&T.mat[y*w+x])reshade(T,x,y);T.isl=1;SND.play('glass',0.6);};
+// blasts crack glass panes but leave most of the pane standing (cracked) instead of blowing it out
+var _explode15a=explode;explode=function(X,Y,b,o){const pre=[];
+ try{if(b&&!((o||{}).src==='reactor')){for(const T of targets){const R=(b.R||20)/24*PPM*1.2;if(T.x>X+R||T.x+T.w<X-R||T.y>Y+R||T.y+T.h<Y-R)continue;const L=[];
+   for(let i=0;i<T.mat.length;i++){const m=T.mat[i];if(!m||!MATS[m].glass)continue;const x=T.x+i%T.w,y=T.y+((i/T.w)|0);const d=Math.hypot(x-X,y-Y);if(d<R&&Math.random()<0.7)L.push(i);}
+   if(L.length)pre.push([T,L]);}}}catch(e){}
+ const r=_explode15a(X,Y,b,o);
+ try{for(const [T,L] of pre){if(!targets.includes(T))continue;const H=T.h0g;let k=0;for(const i of L){if(T.mat[i])continue;if(!H)continue;const m=H.mat[i];if(!m||!MATS[m].glass)continue;
+    // restore as cracked glass
+    T.mat[i]=m;T.ke[i]=H.ke[i];const x=i%T.w,y=(i/T.w)|0;T.base[i]=shadeCell(T,x,y);T.px[i]=(k++%3===0)?CRACK15:T.base[i];dirty(T,x,y);}}}catch(e){}
+ return r;};
+// remember original glass layout per target
+var _spawnT15a=spawnTarget;spawnTarget=function(k,x){const T=_spawnT15a(k,x);if(T){try{let g=0;for(let i=0;i<T.mat.length;i++)if(T.mat[i]&&MATS[T.mat[i]].glass){g=1;break;}if(g)T.h0g={mat:T.mat.slice(),ke:T.ke.slice()};}catch(e){}}return T;};
+
+// ---- severed pieces sag down and stay with the object instead of breaking off ----
+const FIELDS15=['mat','ke','fl','part','pid','pc','base','heat'];
+function moveCells15(T,cells,dx,dy){const w=T.w;ownArrays(T);const data=cells.map(i=>FIELDS15.map(f=>T[f][i]));
+ for(const i of cells){const m=T.mat[i];T.mat[i]=(!ARMOUR[m]&&T.P.back[i]&&m!==M.INT)?M.INT:M.AIR;T.ke[i]=0;T.heat[i]=0;}
+ cells.forEach((i,k)=>{const j=i+dy*w+dx;FIELDS15.forEach((f,q)=>{T[f][j]=data[k][q];});});
+ const aff=new Set();for(const i of cells){aff.add(i);aff.add(i+dy*w+dx);}
+ for(const i of aff){const x=i%w,y=(i/w)|0;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const xx=x+a,yy=y+b;if(xx<0||yy<0||xx>=w||yy>=T.h)continue;const j=yy*w+xx;if(T.mat[j]){if(!MATS[T.mat[j]].glass)T.base[j]=shadeCell(T,xx,yy);T.px[j]=T.heat[j]?blendHot(T.base[j],T.heat[j]):T.base[j];dirty(T,xx,yy);}else{T.base[j]=0;T.px[j]=0;dirty(T,xx,yy);}}}
+ T.dmg++;}
+function sagTarget15(T){const w=T.w,h=T.h,N=w*h;
+ for(let pass=0;pass<6;pass++){const lab=reachS(T);const isl=[];
+  for(let s=0;s<N;s++){if(lab[s]||!isSolid[T.mat[s]])continue;const cells=[];lab[s]=2;const st=[s];
+   while(st.length){const i=st.pop();cells.push(i);const x=i%w;for(const j of [x>0?i-1:-1,x<w-1?i+1:-1,i-w,i+w]){if(j<0||j>=N||lab[j]||!isSolid[T.mat[j]])continue;lab[j]=2;st.push(j);}}
+   isl.push(cells);}
+  if(!isl.length)return;
+  // lowest pieces first
+  isl.sort((a,b)=>{let ma=0,mb=0;for(const i of a)ma=Math.max(ma,(i/w)|0);for(const i of b)mb=Math.max(mb,(i/w)|0);return mb-ma;});
+  let moved=0;
+  for(const cells of isl){const set=new Set(cells);let drop=0;
+   for(let d=1;d<h;d++){let ok=true;for(const i of cells){const y=((i/w)|0)+d;if(y>=h){ok=false;break;}const j=i+d*w;const m=T.mat[j];if(m&&m!==M.INT&&!set.has(j)){ok=false;break;}}if(!ok)break;drop=d;}
+   if(drop>0){moveCells15(T,cells,0,drop);moved=1;if(drop>3)SND.play('thud',0.3);}
+   else if(cells.length<14){for(const i of cells){if(Math.random()<0.4)debris(T.x+i%w,T.y+((i/w)|0),rnd(-30,30),rnd(-40,0),T.base[i]);removeCell(T,i,true);}}
+  }
+  if(!moved)return;}
+}
+var _detIsl15a=detachIslands;detachIslands=function(T){if(STRUCT.has(T.key)&&T.key!=='greenhouse')return _detIsl15a(T);if(T.key==='wreckcrane')return _detIsl15a(T);if(T.h0&&!T.hDead)return _detIsl15a(T);try{sagTarget15(T);}catch(e){console.error(e);}
+ // anything still loose (tiny bits) handled inside; big blasts are handled by explosions tearing parts, kept as is for non-structural? keep sag only
+};
+
+// ---- impacts reshape: stronger dents, crumples and bulges ----
+function crumple15(T,X,Y,ux,uy,r,D){const cx=X-T.x,cy=Y-T.y;const L=[];const R=r+D+2;
+ for(let y=Math.floor(cy-R);y<=cy+R;y++)for(let x=Math.floor(cx-R);x<=cx+R;x++){if(x<0||y<0||x>=T.w||y>=T.h)continue;const i=y*T.w+x;const m=T.mat[i];if(!isSolid[m])continue;const Mt=MATS[m];if(Mt.glass||Mt.dummy)continue;
+  const soft=Mt.metal?(PSOFT[m]||0.2):0.35;const dx=x+0.5-cx,dy=y+0.5-cy;const along=dx*ux+dy*uy,perp=dx*uy-dy*ux;if(along<-3||Math.abs(perp)>r*1.6)continue;
+  const q=1-Math.min(1,Math.abs(perp)/(r*1.6));const s=D*q*q*(0.5+soft);if(s<0.5)continue;
+  // centre pushes in, rim bulges outward slightly (displaced material)
+  const rim=Math.abs(perp)>r*0.9;L.push([i,rim?-ux*s*0.35-Math.sign(perp)*uy*s*0.3:ux*s,rim?-uy*s*0.35+Math.sign(perp)*ux*s*0.3:uy*s,along]);}
+ if(L.length>3)pushCells(T,L);}
+var _stopIn15a=stopIn;stopIn=function(p,T,ux,uy){const x=p.x,y=p.y;const r=_stopIn15a(p,T,ux,uy);try{if(!STRUCT.has(T.key)&&!(p.w.rod||p.w.rail)){const big=!p.w.small;crumple15(T,x-ux*1.5,y-uy*1.5,ux,uy,clamp(p.cal/4,3,14),clamp(p.cal/(big?9:6),1.2,7));}}catch(e){}return r;};
+
+// ================= v15b: tougher tanks — armour scaled by class, thin skirts/fenders/side plates thickened against small arms =================
+const TANKK15={abrams:1.6,challenger2:1.45,leopard2:1.45,mbt:1.35,t90:1.3,tseries:1.3,churchill:1.35,tiger:1.35,sherman:1.2,t34:1.25,pz4:1.15,spg:1.15,lighttank:1.1,apc:1.1,apcslat:1.1};
+const TANKMIN15={abrams:10,challenger2:9,leopard2:9,mbt:8,t90:8,tseries:8,churchill:8,tiger:8,sherman:5.5,t34:6,pz4:5,spg:5,lighttank:4,apc:4,apcslat:4};
+const ARMSET15=new Set(['RHA','CAST','HHS','COMP','ERA','ALU','STEEL','OLIVE','SHEET','TRACK'].map(k=>M[k]).filter(m=>m!==undefined));
+function hardenTank15(T){const k=TANKK15[T.key];if(!k||T.hard15)return;T.hard15=1;const mn=TANKMIN15[T.key]||5;
+ for(let i=0;i<T.mat.length;i++){const m=T.mat[i];if(!m||!ARMSET15.has(m))continue;let ke=T.ke[i]*k;
+  // thin outer plates (skirts, fenders, mudguards, sheet sides) get a floor so rifle and MG rounds no longer punch straight through
+  if(m===M.SHEET||m===M.ALU||T.ke[i]<mn)ke=Math.max(ke,mn*(m===M.SHEET?0.9:1));
+  T.ke[i]=Math.min(250,ke);}
+ T.tank15=1;}
+var _spawnT15b=spawnTarget;spawnTarget=function(k,x){const T=_spawnT15b(k,x);if(T)try{hardenTank15(T);}catch(e){console.error(e);}return T;};
+for(const T of targets)try{hardenTank15(T);}catch(e){}
+
+// ================= v15: big regenerating colossus + three new robot variants, Hivewright & Carapace polish =================
+const ROB15={colossus:1,lobber:1,arccoil:1,magnar:1};
+// ---------- COLOSSUS: huge regenerating war robot ----------
+SPECS.colossus={name:'Colossus regenerator',sub:'Huge regenerating robot · heals back from anything · cannot be destroyed',build(){const B=new Builder(8.4,12.6,0.8);
+ const AR='#5d6870',AR2='#727d86',ARD='#3d464d',ARH='#8e99a2',FR='#2b2f34',FR2='#3a3f45',FRD='#1b1d20',BZ='#a87c46',BZD='#74552c',BZH='#cfa364',AM='#d08a34',AM2='#f0b85a',AMD='#8a5520';
+ const OL=[M.AIR,M.INT];
+ // ---------- far limbs (darker, behind) ----------
+ // far leg
+ taper13(B,M.LIQF,[5.0,5.2],[5.35,2.9],0.95,0.8,{col:'#23262a'});taper13(B,M.LIQF,[5.35,2.9],[5.15,0.35],0.8,0.7,{col:'#23262a'});
+ B.poly(M.LIQM,[[4.55,0],[6.05,0],[6.0,0.42],[4.6,0.42]],{col:'#1f2124'});
+ // far arm
+ taper13(B,M.LIQF,[5.3,9.9],[6.35,7.9],0.8,0.66,{col:'#23262a'});taper13(B,M.LIQF,[6.35,7.9],[6.2,6.0],0.66,0.6,{col:'#23262a'});
+ B.poly(M.LIQM,[[5.7,6.1],[6.75,6.1],[6.8,5.1],[6.35,4.75],[5.75,5.05]],{col:'#26292d'});
+ // ---------- near leg ----------
+ // hip joint
+ B.circ(M.LIQF,3.55,5.35,0.62,{col:FR});B.ring(M.LIQF,3.55,5.35,0.4,0.52,{col:BZ});B.circ(M.LIQF,3.55,5.35,0.2,{col:AR2});
+ // thigh armour, layered plates
+ taper13(B,M.LIQM,[3.55,5.3],[3.3,3.05],1.25,1.05,{col:AR,part:150});
+ taper13(B,M.LIQM,[3.25,5.0],[3.05,3.3],0.5,0.42,{col:AR2,part:150,only:[M.LIQM]});
+ for(let k=0;k<3;k++)B.line(M.LIQM,2.75,4.75-k*0.5,3.95,4.7-k*0.5,1.6,{col:ARD,part:150,only:[M.LIQM]});
+ B.line(M.LIQM,2.98,5.1,2.8,3.2,1.4,{col:BZ,part:150,only:[M.LIQM]});
+ rivets14(B,[[2.85,4.95],[3.9,4.9],[2.8,3.35],[3.82,3.32]],M.LIQM,BZH,150);
+ // knee: big armoured joint with piston
+ B.circ(M.LIQF,3.3,2.85,0.56,{col:FR});B.ring(M.LIQF,3.3,2.85,0.36,0.47,{col:BZ});B.circ(M.LIQF,3.3,2.85,0.17,{col:ARH});
+ B.poly(M.LIQM,[[2.62,3.25],[3.95,3.2],[4.05,2.75],[3.3,2.42],[2.58,2.78]],{col:AR2,part:151});B.line(M.LIQM,2.7,3.12,3.92,3.08,1.4,{col:ARH,part:151,only:[M.LIQM]});
+ B.line(M.STEEL,3.95,4.3,4.12,3.1,3,{col:'#9aa0a6'});
+ // shin with heavy greave and hydraulics
+ taper13(B,M.LIQF,[3.3,2.7],[3.15,0.5],0.78,0.7,{col:FR2});
+ taper13(B,M.LIQM,[3.12,2.45],[3.0,0.6],1.05,0.95,{col:AR,part:152});
+ taper13(B,M.LIQM,[2.78,2.3],[2.72,0.8],0.34,0.3,{col:AR2,part:152,only:[M.LIQM]});
+ for(let k=0;k<4;k++)B.rect(M.LIQM,2.72,0.95+k*0.32,0.85,0.08,{col:ARD,part:152,only:[M.LIQM]});
+ B.line(M.LIQM,3.62,2.35,3.55,0.7,1.5,{col:BZ,part:152,only:[M.LIQM]});
+ rivets14(B,[[2.66,2.2],[3.5,2.2],[2.62,0.8],[3.46,0.78]],M.LIQM,BZH,152);
+ B.line(M.STEEL,3.86,2.55,3.95,0.75,3.2,{col:'#8d939a'});B.line(M.STEEL,3.86,1.7,3.95,1.7,5,{col:FRD});
+ // foot: wide armoured foot with toe plates and heel spur
+ B.poly(M.LIQM,[[1.95,0],[4.55,0],[4.5,0.5],[3.85,0.72],[2.35,0.66],[1.95,0.36]],{col:ARD,part:153});
+ B.poly(M.LIQM,[[2.05,0.36],[3.9,0.46],[3.85,0.62],[2.3,0.58]],{col:AR2,part:153,only:[M.LIQM]});
+ for(let k=0;k<3;k++)B.line(M.LIQM,2.15+k*0.42,0.05,2.15+k*0.42,0.34,1.3,{col:FRD,part:153,only:[M.LIQM]});
+ B.poly(M.LIQM,[[4.4,0.1],[4.95,0.0],[4.62,0.5]],{col:FR2,part:153});
+ B.rect(M.LIQM,2.0,0.0,2.5,0.07,{col:BZD,part:153,only:[M.LIQM]});
+ // ---------- pelvis ----------
+ B.poly(M.LIQM,[[2.55,5.05],[5.75,5.05],[5.95,5.95],[5.5,6.35],[2.8,6.35],[2.35,5.95]],{col:ARD,part:154});
+ B.poly(M.LIQM,[[2.8,5.3],[5.55,5.3],[5.6,5.95],[2.75,5.95]],{col:AR,part:154,only:[M.LIQM]});
+ B.poly(M.LIQM,[[3.55,5.2],[4.75,5.2],[4.6,6.1],[3.7,6.1]],{col:AR2,part:154,only:[M.LIQM]});
+ B.line(M.LIQM,2.5,6.05,5.8,6.05,2,{col:BZ,part:154,only:[M.LIQM]});
+ for(let k=0;k<3;k++)B.rect(M.LIQM,3.8,5.38+k*0.2,0.7,0.07,{col:ARD,part:154,only:[M.LIQM]});
+ rivets14(B,[[2.75,5.5],[5.55,5.5],[2.85,5.85],[5.45,5.85]],M.LIQM,BZH,154);
+ // ---------- torso ----------
+ B.poly(M.LIQM,[[2.1,6.3],[6.2,6.3],[6.55,7.6],[6.45,9.6],[5.9,10.35],[2.45,10.35],[1.85,9.6],[1.75,7.6]],{col:AR,part:155});
+ // chest plate layers
+ B.poly(M.LIQM,[[2.2,8.2],[6.1,8.2],[6.2,10.1],[5.8,10.25],[2.5,10.25],[2.1,10.1]],{col:AR2,part:155,only:[M.LIQM]});
+ B.line(M.LIQM,4.15,8.25,4.15,10.2,1.6,{col:ARD,part:155,only:[M.LIQM]});
+ // pectoral panel lines and vents
+ for(const sx of [2.5,4.45]){B.line(M.LIQM,sx,9.95,sx+1.35,9.95,1.3,{col:ARH,part:155,only:[M.LIQM]});for(let k=0;k<3;k++)B.rect(M.LIQM,sx+0.15+k*0.38,8.4,0.2,0.5,{col:FRD,part:155,only:[M.LIQM]});}
+ // abdominal segments
+ for(let k=0;k<3;k++){B.poly(M.LIQM,[[3.05,6.5+k*0.52],[5.25,6.5+k*0.52],[5.35,6.92+k*0.52],[2.95,6.92+k*0.52]],{col:k%2?AR2:AR,part:156,only:[M.LIQM]});B.line(M.LIQM,3.0,6.5+k*0.52,5.3,6.5+k*0.52,1.3,{col:ARD,part:156,only:[M.LIQM]});}
+ B.line(M.LIQM,3.0,6.45,3.1,8.05,1.4,{col:BZ,part:156,only:[M.LIQM]});B.line(M.LIQM,5.3,6.45,5.2,8.05,1.4,{col:BZ,part:156,only:[M.LIQM]});
+ // ---------- regeneration core: deep behind layered chest armour, amber ----------
+ B.circ(M.LIQF,4.15,9.1,0.78,{col:FRD,part:157});B.ring(M.LIQF,4.15,9.1,0.64,0.78,{col:BZ,part:157});B.ring(M.LIQF,4.15,9.1,0.56,0.64,{col:BZD,part:157});
+ B.circ(M.ELEC,4.15,9.1,0.52,{col:AMD,part:240});B.circ(M.ELEC,4.15,9.1,0.38,{col:AM,part:240});B.circ(M.ELEC,4.15,9.1,0.2,{col:AM2,part:240});
+ for(let k=0;k<8;k++){const a=k/8*6.283;B.circ(M.LIQF,4.15+Math.cos(a)*0.71,9.1+Math.sin(a)*0.71,0.045,{col:BZH,part:157});}
+ // conduit lines running from the core through the body
+ for(const [x0,y0,x1,y1] of [[3.5,8.7,2.6,7.2],[4.8,8.7,5.7,7.2],[3.6,9.6,2.7,10.1],[4.7,9.6,5.6,10.1]])B.line(M.ELEC,x0,y0,x1,y1,1.6,{col:AMD});
+ // collar
+ B.poly(M.LIQM,[[3.3,10.3],[5.0,10.3],[5.15,10.75],[3.15,10.75]],{col:FR2,part:158});
+ for(let k=0;k<4;k++)B.rect(M.LIQM,3.4+k*0.4,10.42,0.22,0.22,{col:BZ,part:158,only:[M.LIQM]});
+ // ---------- head ----------
+ B.poly(M.LIQM,[[3.25,10.7],[5.05,10.7],[5.3,11.25],[5.2,12.1],[4.8,12.45],[3.5,12.45],[3.05,12.1],[3.0,11.25]],{col:AR2,part:159});
+ B.poly(M.LIQM,[[3.1,11.95],[5.2,11.95],[4.8,12.45],[3.5,12.45]],{col:ARH,part:159,only:[M.LIQM]});
+ B.poly(M.GLASS,[[3.15,11.42],[5.15,11.42],[5.12,11.74],[3.18,11.74]],{col:'#141517',part:159});
+ B.rect(M.ELEC,3.3,11.52,0.62,0.12,{col:AM2,part:159,only:[M.ELEC]});B.rect(M.ELEC,4.4,11.52,0.62,0.12,{col:AM2,part:159,only:[M.ELEC]});
+ // face plate vents and jaw
+ B.poly(M.LIQM,[[3.35,10.78],[4.95,10.78],[4.85,11.3],[3.45,11.3]],{col:AR,part:159,only:[M.LIQM]});
+ for(let k=0;k<4;k++)B.rect(M.LIQM,3.6+k*0.3,10.88,0.12,0.32,{col:FRD,part:159,only:[M.LIQM]});
+ B.line(M.LIQM,3.1,11.86,5.2,11.86,1.2,{col:BZ,part:159,only:[M.LIQM]});
+ // crest and side sensor pods
+ B.poly(M.LIQM,[[3.95,12.42],[4.35,12.42],[4.25,12.58],[4.05,12.58]],{col:BZ,part:159});
+ B.circ(M.LIQF,3.02,11.6,0.2,{col:FR});B.circ(M.ELEC,2.98,11.6,0.08,{col:AM,only:[M.ELEC]});B.circ(M.LIQF,5.28,11.6,0.2,{col:FR});B.circ(M.ELEC,5.32,11.6,0.08,{col:AM,only:[M.ELEC]});
+ // ---------- shoulders: huge pauldrons with layered armour ----------
+ for(const [cx,far] of [[1.75,0],[6.55,1]]){const c=far?'#343a40':AR,c2=far?'#3f464c':AR2;
+  B.poly(M.LIQM,[[cx-1.25,9.05],[cx+1.25,9.05],[cx+1.4,10.0],[cx+0.95,10.75],[cx-0.95,10.75],[cx-1.4,10.0]],{col:c,part:far?171:170});
+  B.poly(M.LIQM,[[cx-1.1,10.05],[cx+1.1,10.05],[cx+0.85,10.62],[cx-0.85,10.62]],{col:c2,part:far?171:170,only:[M.LIQM]});
+  B.line(M.LIQM,cx-1.2,9.35,cx+1.2,9.35,2,{col:BZ,part:far?171:170,only:[M.LIQM]});
+  B.line(M.LIQM,cx-1.25,9.75,cx+1.25,9.75,1.3,{col:far?'#23262a':ARD,part:far?171:170,only:[M.LIQM]});
+  for(let k=0;k<3;k++)B.poly(M.LIQM,[[cx-0.9+k*0.62,10.72],[cx-0.66+k*0.62,10.72],[cx-0.78+k*0.62,11.12]],{col:far?BZD:BZ,part:far?171:170});
+  if(!far)rivets14(B,[[cx-1.0,9.55],[cx+1.0,9.55],[cx-0.8,10.35],[cx+0.8,10.35]],M.LIQM,BZH,170);
+  B.circ(M.LIQF,cx,9.1,0.42,{col:FR});B.ring(M.LIQF,cx,9.1,0.27,0.35,{col:BZ});}
+ // ---------- near arm ----------
+ taper13(B,M.LIQM,[1.75,9.0],[1.3,7.2],0.95,0.8,{col:AR,part:172});
+ taper13(B,M.LIQM,[1.55,8.8],[1.2,7.4],0.34,0.3,{col:AR2,part:172,only:[M.LIQM]});
+ B.line(M.LIQM,1.05,8.2,1.95,8.05,1.4,{col:BZ,part:172,only:[M.LIQM]});
+ B.circ(M.LIQF,1.28,7.0,0.46,{col:FR});B.ring(M.LIQF,1.28,7.0,0.3,0.38,{col:BZ});B.circ(M.LIQF,1.28,7.0,0.14,{col:ARH});
+ taper13(B,M.LIQF,[1.28,6.9],[1.25,5.9],0.62,0.66,{col:FR2});
+ taper13(B,M.LIQM,[1.05,6.75],[1.0,5.75],0.95,1.0,{col:AR,part:173});
+ for(let k=0;k<3;k++)B.line(M.LIQM,0.62,6.5-k*0.28,1.5,6.5-k*0.28,1.3,{col:ARD,part:173,only:[M.LIQM]});
+ B.line(M.STEEL,1.62,6.85,1.66,5.9,2.6,{col:'#8d939a'});
+ rivets14(B,[[0.66,6.62],[1.46,6.62],[0.62,5.9],[1.44,5.9]],M.LIQM,BZH,173);
+ // fist: heavy knuckled gauntlet
+ B.poly(M.LIQM,[[0.4,5.85],[2.1,5.85],[2.2,4.95],[1.85,4.55],[0.65,4.55],[0.3,4.95]],{col:ARD,part:174});
+ B.poly(M.LIQM,[[0.5,5.7],[2.0,5.7],[2.0,5.35],[0.5,5.35]],{col:AR2,part:174,only:[M.LIQM]});
+ for(let k=0;k<4;k++){B.circ(M.LIQM,0.62+k*0.42,5.0,0.17,{col:AR,part:174,only:[M.LIQM]});B.circ(M.LIQM,0.62+k*0.42,5.03,0.08,{col:ARH,part:174,only:[M.LIQM]});}
+ B.poly(M.LIQM,[[2.05,5.6],[2.45,5.3],[2.35,4.8],[2.05,4.9]],{col:AR2,part:174});
+ B.line(M.LIQM,0.45,5.8,2.05,5.8,1.4,{col:BZ,part:174,only:[M.LIQM]});
+ // back regeneration tanks (amber fluid reservoirs) behind the shoulders
+ for(const x of [3.0,4.75]){B.rect(M.LIQF,x,8.9,0.62,1.7,{col:FR});B.rect(M.ELEC,x+0.12,9.05,0.38,1.4,{col:AMD});B.rect(M.ELEC,x+0.16,9.1,0.12,1.3,{col:AM,only:[M.ELEC]});
+  B.rect(M.LIQF,x-0.04,10.55,0.7,0.14,{col:BZ});B.rect(M.LIQF,x-0.04,8.8,0.7,0.14,{col:BZ});}
+ MECHGRP.colossus=[[150,'plate',0.5],[151,'plate',0.5],[152,'plate',0.5],[155,'plate',0.5],[170,'plate',0.5],[172,'plate',0.5],[173,'plate',0.5]];
+ return B;}};
+
+// ---------- LOBBER: mortar robot that lobs shells back at whatever shot it ----------
+SPECS.lobber={name:'Lobber mortar robot',sub:'Tracked mortar bot · lobs shells back at whatever hits it',build(){const B=new Builder(3.2,2.9,0.2);
+ const OL='#59604a',OL2='#6c7459',OLD='#3d4334',BZ='#a87c46';
+ trackBase14(B,0.15,2.75,0.62);
+ // hull
+ B.poly(M.LIQM,[[0.3,0.55],[2.7,0.55],[2.85,0.9],[2.75,1.45],[0.35,1.45],[0.2,0.95]],{col:OL,part:150});
+ B.poly(M.LIQM,[[0.36,1.12],[2.72,1.12],[2.7,1.4],[0.38,1.4]],{col:OL2,part:150,only:[M.LIQM]});
+ B.line(M.LIQM,0.3,1.02,2.78,1.02,1.4,{col:OLD,part:150,only:[M.LIQM]});
+ for(let k=0;k<4;k++)B.rect(M.LIQM,1.75+k*0.22,0.66,0.12,0.28,{col:OLD,part:150,only:[M.LIQM]});
+ rivets14(B,[[0.45,0.7],[2.6,0.7],[0.45,1.3],[2.6,1.32]],M.LIQM,'#c9c1ad',150);
+ // front glacis with head optics
+ B.poly(M.LIQM,[[0.2,0.95],[0.62,1.45],[0.64,1.95],[0.3,2.05],[0.08,1.6]],{col:OL2,part:152});
+ B.rect(M.GLASS,0.16,1.62,0.36,0.16,{col:'#16171a',part:152});B.rect(M.ELEC,0.2,1.66,0.12,0.08,{col:'#e0a040',part:152,only:[M.ELEC]});
+ B.line(M.LIQM,0.12,1.4,0.6,1.42,1.2,{col:BZ,part:152,only:[M.LIQM]});
+ // mortar: heavy tube angled up-back on a cradle, with baseplate and recoil cylinders
+ B.circ(M.LIQF,1.55,1.5,0.3,{col:QGR2});B.ring(M.LIQF,1.55,1.5,0.18,0.25,{col:BZ});
+ B.line(M.LIQF,1.45,1.45,1.05,2.05,5,{col:QGR});
+ taper13(B,M.GUN,[1.5,1.55],[0.72,2.72],0.4,0.36,{col:'#4a4f45',part:155});
+ B.line(M.GUN,1.42,1.66,0.7,2.74,2,{col:'#5f6558',part:155,only:[M.GUN]});
+ for(const t of [0.3,0.62]){const x=1.5+(0.72-1.5)*t,y=1.55+(2.72-1.55)*t;B.circ(M.GUN,x,y,0.22,{col:'#3a3e36',part:155,only:[M.GUN]});}
+ B.circ(M.GUN,0.7,2.75,0.2,{col:'#2a2c28',part:155});B.circ(M.GUN,0.7,2.75,0.13,{col:'#111213',part:155});
+ B.line(M.STEEL,1.75,1.45,1.3,2.2,2.4,{col:'#9aa0a6'});
+ // shell rack at the back with brass mortar bombs
+ B.poly(M.LIQM,[[2.05,1.45],[2.95,1.45],[2.95,1.72],[2.05,1.72]],{col:OLD,part:156});
+ for(let k=0;k<4;k++){const x=2.14+k*0.2;B.poly(M.BRASS,[[x,1.7],[x+0.13,1.7],[x+0.13,2.05],[x+0.065,2.2],[x,2.05]],{col:k%2?'#b08a3a':'#c39a44',part:156});B.rect(M.BRASS,x,1.8,0.13,0.04,{col:'#6d5420',part:156,only:[M.BRASS]});}
+ // antenna
+ B.line(M.STEEL,2.55,1.45,2.7,2.5,1.4,{col:QGR3});B.circ(M.ELEC,2.7,2.52,0.04,{col:'#c8802f'});
+ MECHGRP.lobber=[[150,'plate',0.8],[152,'plate',0.76],[155,'plate',0.7]];
+ return B;}};
+
+// ---------- ARCCOIL: tesla robot that discharges arcs into nearby metal when hit ----------
+SPECS.arccoil={name:'Arccoil tesla robot',sub:'Tesla bot · zaps nearby metal with arcs when hit',build(){const B=new Builder(2.4,4.3,0.3);
+ const CU='#a4632f',CU2='#c27f45',CUD='#6e3f1c',BL='#3b4654',BL2='#4c596a',BLD='#262e38';
+ // legs
+ for(const [x,far] of [[1.35,1],[0.95,0]]){const c=far?'#23262a':QGR;taper13(B,M.LIQF,[1.15,1.7],[x,0.95],0.26,0.2,{col:c});taper13(B,M.LIQF,[x,0.95],[x-0.05,0.1],0.2,0.16,{col:c});
+  B.poly(M.LIQM,[[x-0.32,0],[x+0.3,0],[x+0.26,0.14],[x-0.28,0.16]],{col:far?'#1f2124':QGR2});if(!far)rj14(B,x,0.95,0.1);}
+ // pelvis & torso: blue-grey armoured body with copper coil ribs
+ B.poly(M.LIQM,[[0.7,1.55],[1.65,1.55],[1.72,2.0],[0.64,2.0]],{col:BLD,part:154});
+ B.poly(M.LIQM,[[0.52,1.95],[1.82,1.95],[1.92,2.9],[1.7,3.3],[0.62,3.3],[0.44,2.9]],{col:BL,part:150});
+ B.poly(M.LIQM,[[0.62,2.75],[1.74,2.75],[1.7,3.22],[0.64,3.22]],{col:BL2,part:150,only:[M.LIQM]});
+ for(let k=0;k<4;k++)B.rect(M.LIQM,0.78,2.08+k*0.15,0.8,0.06,{col:BLD,part:150,only:[M.LIQM]});
+ B.circ(M.LIQM,1.18,2.95,0.2,{col:CUD,part:150,only:[M.LIQM]});B.circ(M.ELEC,1.18,2.95,0.12,{col:'#e0a54a',part:150});
+ rivets14(B,[[0.66,2.1],[1.7,2.1],[0.7,3.14],[1.66,3.14]],M.LIQM,CU2,150);
+ // arms ending in electrode prongs
+ taper13(B,M.LIQF,[0.55,3.1],[0.3,2.4],0.22,0.18,{col:QGR});rj14(B,0.3,2.4,0.09);taper13(B,M.LIQF,[0.3,2.4],[0.36,1.85],0.18,0.16,{col:QGR2});
+ B.line(M.COPPER,0.36,1.85,0.22,1.55,2.2,{col:CU2});B.line(M.COPPER,0.36,1.85,0.5,1.55,2.2,{col:CU2});
+ taper13(B,M.LIQF,[1.8,3.1],[2.05,2.45],0.22,0.18,{col:'#23262a'});
+ // head with single optic
+ B.poly(M.LIQM,[[0.82,3.3],[1.52,3.3],[1.58,3.75],[1.4,3.92],[0.92,3.92],[0.76,3.75]],{col:BL2,part:152});
+ B.rect(M.GLASS,0.86,3.56,0.62,0.14,{col:'#141517',part:152});B.circ(M.ELEC,1.16,3.63,0.06,{col:'#f0b85a',part:152,only:[M.ELEC]});
+ // tesla coil tower on the back/top: copper windings and a toroid
+ B.rect(M.LIQF,1.02,3.9,0.3,0.12,{col:QGR2});
+ for(let k=0;k<9;k++)B.rect(M.COPPER,0.98,4.02+k*0.0,0,0,{});
+ B.rect(M.LIQF,1.08,3.92,0.18,0.3,{col:CUD});
+ ell(B,M.COPPER,1.17,4.26,0.36,0.1,{col:CU2});ell(B,M.COPPER,1.17,4.28,0.22,0.05,{col:CUD,only:[M.COPPER]});
+ B.line(M.STEEL,1.17,3.92,1.17,4.2,2,{col:'#8d939a'});
+ MECHGRP.arccoil=[[150,'plate',0.8],[152,'plate',0.76]];
+ return B;}};
+
+// ---------- MAGNAR: magnetic robot that drags loose metal and debris toward itself ----------
+SPECS.magnar={name:'Magnar magnet robot',sub:'Magnet bot · drags loose metal and debris toward itself',build(){const B=new Builder(3.0,3.6,0.3);
+ const RD='#8e2f28',RD2='#a8403a',RDD='#5e1e1a',GY='#6b7178',GY2='#868d94';
+ // wheels
+ for(const x of [0.7,1.5,2.3]){B.circ(M.RUBBER,x,0.36,0.36,{col:'#1d1d20'});B.circ(M.STEEL,x,0.36,0.2,{col:GY});B.circ(M.STEEL,x,0.36,0.08,{col:'#2a2c30'});}
+ B.poly(M.LIQM,[[0.25,0.5],[2.75,0.5],[2.75,0.8],[0.25,0.8]],{col:QGR2});
+ // body
+ B.poly(M.LIQM,[[0.4,0.78],[2.6,0.78],[2.72,2.3],[2.45,2.6],[0.55,2.6],[0.3,2.3]],{col:GY,part:150});
+ B.poly(M.LIQM,[[0.46,2.1],[2.56,2.1],[2.45,2.52],[0.55,2.52]],{col:GY2,part:150,only:[M.LIQM]});
+ B.line(M.LIQM,0.36,1.95,2.66,1.95,1.4,{col:'#3d4248',part:150,only:[M.LIQM]});
+ rivets14(B,[[0.52,0.95],[2.5,0.95],[0.58,2.4],[2.44,2.4]],M.LIQM,'#c9c1ad',150);
+ // head optics
+ B.rect(M.GLASS,0.7,2.2,1.0,0.18,{col:'#141517',part:150});B.rect(M.ELEC,0.8,2.25,0.25,0.08,{col:'#e0a040',part:150,only:[M.ELEC]});
+ // horseshoe magnet arm on the front: red magnet with pale pole tips
+ B.circ(M.LIQF,0.62,1.5,0.2,{col:QGR2});
+ B.path(M.LIQM,[[0.55,1.45],[0.2,1.2]],6,{col:GY2});
+ B.ring(M.STEEL,-0.25+0.3,1.05,0.0,0.0,{});
+ B.poly(M.STEEL,[[-0.05+0.1,0.55],[0.2,0.5],[0.62,0.62],[0.78,1.0],[0.62,1.36],[0.2,1.48],[0.05,1.42],[0.1,1.22],[0.42,1.14],[0.52,0.98],[0.42,0.84],[0.1,0.76]],{col:RD,part:155});
+ B.poly(M.STEEL,[[0.02,0.52],[0.22,0.5],[0.22,0.8],[0.04,0.8]],{col:'#c9ced3',part:155});
+ B.poly(M.STEEL,[[0.02,1.2],[0.22,1.2],[0.22,1.5],[0.04,1.48]],{col:'#c9ced3',part:155});
+ B.line(M.STEEL,0.56,0.72,0.62,1.26,1.4,{col:RD2,part:155,only:[M.STEEL]});
+ // coil pack on back with copper windings
+ B.poly(M.LIQM,[[2.55,1.0],[2.98,1.05],[2.98,2.2],[2.55,2.25]],{col:QGR2,part:156});
+ for(let k=0;k<6;k++)B.rect(M.COPPER,2.6,1.12+k*0.18,0.34,0.08,{col:'#b8753d',part:156,only:[M.COPPER]});
+ MECHGRP.magnar=[[150,'plate',0.8],[155,'plate',0.75]];
+ return B;}};
+for(const s0 of SPAWN){if(s0[0]==='mech'){for(const k of ['colossus','lobber','arccoil','magnar'])if(!s0[2].includes(k))s0[2].push(k);}}
+
+// ================= v15: Colossus regeneration (heals back from anything, cannot be destroyed, no health bar) + new robot abilities =================
+const COLO15={list:[],regen:[]};
+function coloInit15(T){if(T.k0)return;T.k0={mat:T.mat.slice(),ke:T.ke.slice(),fl:T.fl.slice(),part:T.part.slice(),pc:T.pc.slice()};let n=0;for(let i=0;i<T.mat.length;i++)if(isSolid[T.mat[i]])n++;T.kN0=n;T.kL=null;T.kAcc=0;T.kHit=-9;T.kD=T.dmg;T.kT=0;T.kGlow=[];T.kAnn=0;}
+var _spawnT15d=spawnTarget;spawnTarget=function(k,x){const T=_spawnT15d(k,x);if(T){try{if(T.key==='colossus'){coloInit15(T);COLO15.list.push(T);}
+ if(T.key==='lobber')T.r15={d:T.dmg,cd:1.5,q:0};
+ if(T.key==='arccoil')T.r15={d:T.dmg,cd:0.8,arcs:[]};
+ if(T.key==='magnar')T.r15={ph:0};
+}catch(e){console.error(e);}}return T;};
+for(const T of targets)if(T.key==='colossus'){coloInit15(T);COLO15.list.push(T);}
+function coloMirror15(T){if(!T.k0)return;T.kL=null;}
+var _flipT15d=flipT;flipT=function(T){const w=T.w,h=T.h;const r=_flipT15d(T);if(T.k0){for(const f of ['mat','ke','fl','part','pc'])T.k0[f]=mirA(T.k0[f],w,h);coloMirror15(T);}return r;};
+var _rot15d=rot180;rot180=function(T){const r=_rot15d(T);if(T.k0){for(const f of ['mat','ke','fl','part','pc'])T.k0[f].reverse();coloMirror15(T);}return r;};
+// never breaks apart: no island detachment, no plate/limb break-off, no tumbling
+var _detIsl15d=detachIslands;detachIslands=function(T){if(T&&T.key==='colossus')return;return _detIsl15d(T);};
+var _mechDet15d=mechDetach;mechDetach=function(T,id,kind,X,Y){if(T&&T.key==='colossus')return;return _mechDet15d(T,id,kind,X,Y);};
+var _tumble15d=tumbleT;tumbleT=function(T,vx,vy,va){if(T&&T.key==='colossus'){T.kx=clamp((T.kx||0)+Math.sign(vx||1)*1.5,-4,4);return;}return _tumble15d(T,vx,vy,va);};
+const KGLOW15=hexPack('#e8a64a'),KGLOW2=hexPack('#f4cf86');
+function coloCell15(T,i){const H=T.k0;ownArrays(T);T.mat[i]=H.mat[i];T.ke[i]=H.ke[i];T.fl[i]=H.fl[i]&~FL_SCORCH;T.part[i]=H.part[i];T.pc[i]=H.pc[i];T.heat[i]=0;const w=T.w,x=i%w,y=(i/w)|0;
+ if(T.gone){const p=H.part[i];if(T.gone[p])delete T.gone[p];}
+ reshade(T,x,y);reshade(T,x-1,y);reshade(T,x+1,y);reshade(T,x,y-1);reshade(T,x,y+1);if(H.mat[i]){T.px[i]=KGLOW15;T.kGlow.push(i,0.7);}
+ if(Math.random()<0.12&&HEAL.drops.length<200){const a=rnd(0,6.283),d=rnd(14,40);HEAL.drops.push({x0:T.x+x+Math.cos(a)*d,y0:T.y+y+Math.sin(a)*d,T,x,y,t:0});}}
+function coloTick15(dt){for(let q=COLO15.list.length-1;q>=0;q--){const T=COLO15.list[q];if(!targets.includes(T)&&!T.tumb){ if(!targets.includes(T)){COLO15.list.splice(q,1);continue;} }
+  if(T.tumb)continue;const H=T.k0;if(!H||H.mat.length!==T.mat.length)continue;T.kT+=dt;
+  if(T.dead)T.dead=false;
+  if(T.dmg!==T.kD){T.kD=T.dmg;T.kHit=T.kT;T.kL=null;}
+  // glow fade on freshly regrown cells
+  if(T.kGlow.length){const G=T.kGlow,O=[];for(let k=0;k<G.length;k+=2){const i=G[k],t=G[k+1]-dt;if(T.mat[i]!==H.mat[i])continue;const x=i%T.w,y=(i/T.w)|0;if(t<=0){T.px[i]=T.base[i];}else{T.px[i]=pxMix(T.base[i],KGLOW15,0.75*t/0.7);O.push(i,t);}dirty(T,x,y);}T.kGlow=O;}
+  // fires on it die out while regenerating
+  if(T.kT-(T.kFire||0)>0.5){T.kFire=T.kT;for(let k=FIRES.length-1;k>=0;k--)if(FIRES[k].T===T&&Math.random()<0.5)FIRES.splice(k,1);}
+  if(T.kT-T.kHit<0.8)continue;
+  if(!T.kL){const L=[];let miss=0;for(let i=0;i<T.mat.length;i++){const hm=H.mat[i];if(T.mat[i]!==hm&&(hm||T.mat[i])){L.push(i);if(isSolid[hm])miss++;}else if(T.heat[i]>60)T.heat[i]=0;}
+   T.kL=L;T.kMiss=miss;if(miss>30&&(!T.kAnn||T.kT-T.kAnn>5)){T.kAnn=T.kT;UI.evt&&UI.evt('REGENERATING',T.name);SND.play('zap',0.25);}}
+  const L=T.kL;if(!L.length)continue;
+  // strong regeneration: scales with how much is missing
+  T.kAcc+=dt*(140+L.length*1.6);let n=T.kAcc|0;if(!n)continue;T.kAcc-=n;const w=T.w,N=T.mat.length;
+  let guard=0;
+  while(n>0&&L.length&&guard++<4){let did=0;
+   for(let k=L.length-1;k>=0&&n>0;k--){const i=L[k];const hm=H.mat[i];if(T.mat[i]===hm){L[k]=L[L.length-1];L.pop();continue;}
+    if(hm){const x=i%w;const nb=(x>0&&T.mat[i-1]&&isSolid[T.mat[i-1]])||(x<w-1&&T.mat[i+1]&&isSolid[T.mat[i+1]])||(i>=w&&T.mat[i-w]&&isSolid[T.mat[i-w]])||(i+w<N&&T.mat[i+w]&&isSolid[T.mat[i+w]]);
+     if(!nb)continue;}
+    coloCell15(T,i);L[k]=L[L.length-1];L.pop();n--;did++;}
+   if(!did){ // nothing connected left (blown completely apart): restart from the core, then the feet
+    let seed=-1;for(let i=0;i<N;i++)if(H.part[i]===240&&H.mat[i]&&T.mat[i]!==H.mat[i]){seed=i;break;}
+    if(seed<0){for(let y=T.h-1;y>=0&&seed<0;y--)for(let x=0;x<w;x++){const i=y*w+x;if(H.mat[i]&&isSolid[H.mat[i]]&&T.mat[i]!==H.mat[i]){seed=i;break;}}}
+    if(seed<0){ // only stray cells left (material where original is empty): clear them
+     for(let k=L.length-1;k>=0;k--){const i=L[k];if(!H.mat[i]&&T.mat[i]){T.mat[i]=M.AIR;T.base[i]=0;T.px[i]=0;dirty(T,i%w,(i/w)|0);}L.pop();}break;}
+    coloCell15(T,seed);n--;}
+  }
+  if(!L.length){T.kL=null;if(T.kMiss>30){UI.evt&&UI.evt('FULLY REGENERATED',T.name);T.kMiss=0;}if(T.gone)T.gone={};}
+ }
+}
+// stray debris bodies that were torn off the colossus dissolve back into it
+function coloBodies15(dt){for(let k=BODIES.length-1;k>=0;k--){const b=BODIES[k];if(b.src&&b.src.key==='colossus'&&!b.tgt&&b.age>0.6){for(let q=0;q<3;q++)dustP(b.x+rnd(-b.w/2,b.w/2),b.y+rnd(-b.h/2,b.h/2),rnd(-20,20),rnd(-10,30),1.2,4);BODIES.splice(k,1);}}}
+var _update15d=update;update=function(dt,rdt){_update15d(dt,rdt);try{coloTick15(dt);coloBodies15(dt);robTick15(dt);}catch(e){console.error(e);}};
+
+// ---------- new robot abilities ----------
+const RFX15=[];
+function robTick15(dt){for(const T of targets){if(!T.r15||T.tumb)continue;
+  if(T.key==='lobber')lobTick15(T,dt);else if(T.key==='arccoil')arcTick15(T,dt);else if(T.key==='magnar')magTick15(T,dt);}
+ for(let k=RFX15.length-1;k>=0;k--){const f=RFX15[k];f.t+=dt;if(f.kind==='shell'){f.vy+=GFX*dt*0.9;f.x+=f.vx*dt;f.y+=f.vy*dt;if(f.y>=gY(f.x)-2||solidAt(f.x,f.y)){explode(f.x,f.y-2,{R:34,bp:16,frags:16,fpen:6},{src:'lobber'});RFX15.splice(k,1);continue;}if(f.t>8)RFX15.splice(k,1);}
+  else if(f.t>f.life)RFX15.splice(k,1);}
+}
+// LOBBER: when hit, lobs a mortar shell in a high arc toward the side the shot came from
+function lobTick15(T,dt){const s=T.r15;s.cd-=dt;if(T.dmg!==s.d){const dd=T.dmg-s.d;s.d=T.dmg;if(dd>0)s.q=Math.min(3,s.q+1);}
+ if(s.q>0&&s.cd<=0){s.q--;s.cd=2.2;const dir=Math.random()<0.75?-1:1;const x0=T.x+T.w*0.36,y0=T.y+8;const tx=x0+dir*rnd(380,900);const flight=rnd(1.8,2.4);const vx=(tx-x0)/flight;const vy=-(0.5*GFX*0.9*flight)+(gY(tx)-y0)/flight*-0;
+  RFX15.push({kind:'shell',x:x0,y:y0,vx,vy,t:0});SND.play('thump',1);for(let k=0;k<8;k++)smokeP(x0,y0,rnd(-30,30),-rnd(20,80),rnd(1,2),rnd(4,7),1);UI.evt&&UI.evt('MORTAR AWAY',T.name);}}
+// ARCCOIL: discharges arcs into nearby metal objects and guns when hit
+function arcTick15(T,dt){const s=T.r15;s.cd-=dt;for(let k=s.arcs.length-1;k>=0;k--){s.arcs[k].t+=dt;if(s.arcs[k].t>0.28)s.arcs.splice(k,1);}
+ if(T.dmg!==s.d){const dd=T.dmg-s.d;s.d=T.dmg;if(dd>0&&s.cd<=0){s.cd=1.1;const cx=T.x+T.w*0.5,cy=T.y+10;let hits=0;
+   for(const O of targets){if(O===T||hits>=3)continue;const ox=clamp(cx,O.x,O.x+O.w),oy=clamp(cy,O.y,O.y+O.h);if(Math.hypot(ox-cx,oy-cy)>520)continue;let metal=0;for(let i=0;i<O.mat.length;i+=3)if(O.mat[i]&&MATS[O.mat[i]].metal){metal=1;break;}if(!metal)continue;
+    hits++;s.arcs.push({x0:cx,y0:cy,x1:ox,y1:oy,t:0,seed:Math.random()*100});
+    // scorch & heat a patch, small sparks
+    const lx=ox-O.x,ly=oy-O.y;for(let y=Math.floor(ly-7);y<=ly+7;y++)for(let x=Math.floor(lx-7);x<=lx+7;x++){if(x<0||y<0||x>=O.w||y>=O.h)continue;const i=y*O.w+x;if(!isSolid[O.mat[i]])continue;const d=Math.hypot(x-lx,y-ly);if(d>7)continue;if(d<2.2&&Math.random()<0.6)removeCell(O,i,true);else heatC(O,i,(200*(1-d/7))|0);}
+    sparks(ox,oy,0,-1,14,420);}
+   if(!hits)s.arcs.push({x0:cx,y0:cy,x1:cx+rnd(-160,160),y1:cy-rnd(60,160),t:0,seed:Math.random()*100});
+   SND.play('zap',1);UI.evt&&UI.evt('ARC DISCHARGE',T.name);}}}
+// MAGNAR: pulls loose debris bodies and small loose objects toward itself
+function magTick15(T,dt){const s=T.r15;s.ph+=dt;const cx=T.x+T.w*0.08,cy=T.y+T.h*0.62;
+ for(const b of BODIES){if(b.tgt||b.pend)continue;const dx=cx-b.x,dy=cy-b.y,d=Math.hypot(dx,dy);if(d>620||d<30)continue;const f=(1-d/620)*900;b.vx+=dx/d*f*dt;b.vy+=dy/d*f*dt*0.8;if(b.rest>0&&d<500){b.rest=0;}}
+ }
+var _drawBodies15d=drawBodies;drawBodies=function(){_drawBodies15d();try{
+ for(const f of RFX15){if(f.kind!=='shell')continue;const a=Math.atan2(f.vy,f.vx);ctx.save();ctx.translate(f.x,f.y);ctx.rotate(a);ctx.fillStyle='#4c5238';ctx.fillRect(-7,-3,12,6);ctx.fillStyle='#b08a3a';ctx.beginPath();ctx.moveTo(5,-3);ctx.lineTo(10,0);ctx.lineTo(5,3);ctx.fill();ctx.fillStyle='#6b7178';ctx.fillRect(-9,-4,3,8);ctx.restore();}
+ for(const T of targets){if(T.key==='arccoil'&&T.r15){for(const A of T.r15.arcs){ctx.strokeStyle='#f0c27a';ctx.lineWidth=2;ctx.beginPath();const n=9;for(let k=0;k<=n;k++){const t=k/n;let x=lerp(A.x0,A.x1,t),y=lerp(A.y0,A.y1,t);if(k>0&&k<n){x+=Math.sin(A.seed+k*2.3+NOW*40)*7;y+=Math.cos(A.seed+k*1.7+NOW*40)*7;}if(k)ctx.lineTo(x,y);else ctx.moveTo(x,y);}ctx.stroke();}}
+  if(T.key==='magnar'&&T.r15&&!T.tumb){const cx=T.x+T.w*0.08,cy=T.y+T.h*0.62;ctx.strokeStyle='rgba(200,170,120,0.35)';ctx.lineWidth=1.5;for(let k=0;k<3;k++){const r=40+((T.r15.ph*60+k*50)%150);ctx.beginPath();ctx.arc(cx,cy,r,-2.4,2.4,true);ctx.stroke();}}}
+ }catch(e){console.error(e);}};
+
+// ================= v15: five new guns — .22 target rifle, speargun, ricochet disc launcher, 57mm AT gun, 106mm recoilless rifle =================
+(function(){const add=(o,after)=>{if(WMAP[o.id])return;const i=WEAPONS.findIndex(w=>w.id===after);WEAPONS.splice(i<0?WEAPONS.length:i+1,0,o);WMAP[o.id]=o;o.pen0=o.lo?penLO(o.lo[0],o.lo[1],o.lo[2],o.v):o.dm?penDM(o.v,o.dm,o.cal):(o.jet||o.pen||0);};
+ // .22 LR target rifle: tiny fast rounds, clean small holes, almost no recoil
+ add({id:'r22',cat:'small',name:'.22 Target rifle',sub:'.22 LR · 330 m/s · tiny clean holes',kind:'ke',v:330,cal:5.6,pen:2,rate:5,spr:'rifle',spr2:'r22',snd:'pistol',tr:0,small:1,hr:0.45},'nailgun');
+ // speargun: heavy steel spear that punches deep into soft things and pins them, glances off armour
+ add({id:'spear',cat:'small',name:'Speargun',sub:'Steel spear · punches deep into soft targets',kind:'ke',v:120,cal:8,pen:4,rate:1.2,spr:'rifle',spr2:'spear',snd:'xbow',tr:0,small:1,hr:0.6,gmul:0.6,draw:'spear',
+  hit(p,T,i,x,y,ux,uy){spearHit15(p,T,i,x,y,ux,uy);},gnd(p,x,y){p.dead=1;SND.play('thud',0.4);}},'xbow');
+ // ricochet disc launcher: spinning steel discs that bounce off hard surfaces and keep cutting
+ add({id:'disc',cat:'fun',name:'Ricochet disc launcher',sub:'Spinning steel discs · bounce off hard surfaces',kind:'ke',v:260,cal:30,pen:10,rate:2.2,spr:'rifle',spr2:'disc',snd:'clang',tr:0,hr:1,gmul:0.35,draw:'disc',
+  step(p,dt){discStep15(p,dt);}},'chain');
+ // 57 mm anti-tank gun: WW2 towed gun, AP shot
+ add({id:'at57',cat:'tank',name:'57 mm AT gun',sub:'WW2 anti-tank gun · AP shot · 990 m/s',kind:'ke',v:990,cal:57,dm:3.2,ap:1,rate:1.4,spr:'cannon',spr2:'at57',snd:'cannon',tr:1,hr:1.6,fx:2},'amr');
+ // 106 mm recoilless rifle: HEAT round with backblast
+ add({id:'rr106',cat:'expl',name:'106 mm recoilless rifle',sub:'HEAT · backblast · 450 mm',kind:'heat',v:500,cal:106,jet:450,rate:1,spr:'launcher',spr2:'rr106',snd:'rocket',gmul:0.3,blast:{R:26,bp:12,frags:12,fpen:6}},'rpg');
+})();
+// order: keep smallest-to-largest
+(function(){const ORD=['nailgun','r22','ar','pistol','smg','xbow','spear','magnum','ak','dmr','lmg','tracer','minigun','buzz','shotgun','flech','slug','sniper','bmg','hmg','ptrd','amr','at57','auto30','gau','gl','mgl','rail','plasma','apcr','ap88','rpg','rr106','tbg','hesh','apfsds','heat','tandem','he','canister','chain','disc','du125','javelin','atgm','cluster','bowl','treb','flamer','laser','tesla','water','c4','thermite','rod'];
+ const oi={};WEAPONS.forEach((w,i)=>oi[w.id]=i);const key=w=>{const k=ORD.indexOf(w.id);return k>=0?k:1000+oi[w.id];};WEAPONS.sort((a,b)=>key(a)-key(b));})();
+
+// ---------- spear ----------
+function spearHit15(p,T,i,x,y,ux,uy){const m=T.mat[i];const Mt=MATS[m];p.dead=1;
+ if(Mt.dummy){dummyHit(T,T.part[i],ux*160,uy*160-40,false,120,p);}
+ if(T.ke[i]>7&&!Mt.dummy){sparks(x,y,-ux,-uy,5,280);SND.play('tink',0.5);report({round:p.w.name,target:T.name,pen:4,res:'NO PENETRATION',note:'glanced off armour'});return;}
+ // punch a deep narrow channel
+ const L=Math.round(clamp(26/Math.max(0.3,T.ke[i]),6,34));let depth=0;
+ for(let s=0;s<L;s+=0.5){const j=tIdx(T,x+ux*s,y+uy*s);if(j<0)break;const mm=T.mat[j];if(!mm)continue;if(T.ke[j]>7)break;depth=s;
+  for(let q=-1;q<=1;q++){const k=tIdx(T,x+ux*s-uy*q*0.9,y+uy*s+ux*q*0.9);if(k>=0&&isSolid[T.mat[k]]&&T.ke[k]<=7){if(MATS[T.mat[k]].dummy)dummyHit(T,T.part[k],ux*100,uy*100,false,60,p);removeCell(T,k,true);}}}
+ // leave the spear embedded: shaft from entry to the tip
+ const col='#8d939a';for(let s=-16;s<depth;s+=0.6){const j=tIdx(T,x+ux*s,y+uy*s);if(j<0)continue;if(s<0&&T.mat[j])continue;const xx=(j%T.w),yy=(j/T.w)|0;if(s>=0||!T.mat[j]){ if(s>=0){T.mat[j]=M.STEEL;T.ke[j]=12;} T.base[j]=hexPack(s<-13?'#5a3a22':col);T.px[j]=T.base[j];dirty(T,xx,yy);} }
+ for(let s=-2;s<depth+2;s++){const j=tIdx(T,x+ux*s,y+uy*s);if(j>=0)reshade(T,j%T.w,(j/T.w)|0);}
+ T.isl=1;SND.play('thud',0.7);report({round:p.w.name,target:T.name,pen:4,res:'EMBEDDED',note:'spear punched '+Math.round(depth*20)+' mm deep'});}
+// ---------- ricochet discs ----------
+function discStep15(p,dt){p.vy+=GRAV*dt*(p.gmul||1);p.spin=(p.spin||0)+dt*40;const n=Math.max(1,Math.ceil(Math.hypot(p.vx,p.vy)*dt/1.2));const sdt=dt/n;
+ for(let s=0;s<n;s++){p.x+=p.vx*sdt;p.y+=p.vy*sdt;
+  if(p.y>=gY(p.x)){p.y=gY(p.x)-1;if(p.vy>60){p.vy=-p.vy*0.55;p.vx*=0.9;p.bnc=(p.bnc||0)+1;SND.play('tink',0.5);for(let k=0;k<4;k++)dustP(p.x,p.y,rnd(-60,60),-rnd(20,80),1,4);}else{p.dead=1;return;}if(p.bnc>7){p.dead=1;return;}continue;}
+  if(!solidAt(p.x,p.y))continue;const T=HIT.T,i=HIT.i,m=T.mat[i],Mt=MATS[m];const sp=Math.hypot(p.vx,p.vy)||1,ux=p.vx/sp,uy=p.vy/sp;
+  if(Mt.dummy){dummyHit(T,T.part[i],ux*200,uy*200-60,false,120,p);}
+  const hard=T.ke[i]>=4||Mt.metal;
+  if(hard&&(p.bnc||0)<7){const nn=surfN(T,p.x,p.y);const d=ux*nn[0]+uy*nn[1];let rx=ux-2*d*nn[0],ry=uy-2*d*nn[1];const a=Math.atan2(ry,rx)+rnd(-0.15,0.15);const ns=sp*0.82;p.vx=Math.cos(a)*ns;p.vy=Math.sin(a)*ns;p.x+=nn[0]*3;p.y+=nn[1]*3;p.bnc=(p.bnc||0)+1;
+   // bite a small notch where it struck
+   const cx=p.x-nn[0]*3-T.x,cy=p.y-nn[1]*3-T.y;for(let yy=Math.floor(cy-3);yy<=cy+3;yy++)for(let xx=Math.floor(cx-3);xx<=cx+3;xx++){if(xx<0||yy<0||xx>=T.w||yy>=T.h)continue;const j=yy*T.w+xx;if(!isSolid[T.mat[j]])continue;if(Math.hypot(xx-cx,yy-cy)<2.6&&T.ke[j]<14)removeCell(T,j,true);}
+   for(let yy=Math.floor(cy-4);yy<=cy+4;yy++)for(let xx=Math.floor(cx-4);xx<=cx+4;xx++)if(xx>=0&&yy>=0&&xx<T.w&&yy<T.h&&T.mat[yy*T.w+xx])reshade(T,xx,yy);
+   sparks(p.x,p.y,nn[0],nn[1],10,420);SND.play('clang',0.7);if(!p.rep){p.rep=1;report({round:p.w.name,target:T.name,pen:10,res:'RICOCHET',note:'disc bounced off'});}continue;}
+  // soft material: slices through, carving a slot
+  const cx=p.x-T.x,cy=p.y-T.y;for(let yy=Math.floor(cy-5);yy<=cy+5;yy++)for(let xx=Math.floor(cx-5);xx<=cx+5;xx++){if(xx<0||yy<0||xx>=T.w||yy>=T.h)continue;const j=yy*T.w+xx;if(!isSolid[T.mat[j]])continue;const dx=xx+0.5-cx,dy=yy+0.5-cy;const along=dx*ux+dy*uy,perp=Math.abs(dx*uy-dy*ux);if(perp<1.6&&Math.abs(along)<5){if(MATS[T.mat[j]].dummy)dummyHit(T,T.part[j],ux*160,uy*160,false,80,p);removeCell(T,j,true);}}
+  for(let yy=Math.floor(cy-6);yy<=cy+6;yy++)for(let xx=Math.floor(cx-6);xx<=cx+6;xx++)if(xx>=0&&yy>=0&&xx<T.w&&yy<T.h&&T.mat[yy*T.w+xx])reshade(T,xx,yy);T.isl=1;p.vx*=0.9;p.vy*=0.9;
+  if(Math.hypot(p.vx,p.vy)<90){p.dead=1;return;}
+ }}
+var _stepProj15e=stepProj;stepProj=function(p,dt){if(p.w.step){p.age+=dt;if(p.age>p.life||p.y>300||p.x<-600||p.x>WORLD_W+600){p.dead=1;return;}p.w.step(p,dt);return;}return _stepProj15e(p,dt);};
+// recoilless backblast
+var _fireGun15e=fireGun;fireGun=function(g,ax,ay){const r=_fireGun15e(g,ax,ay);try{if(r&&g.w.id==='rr106'){const m=gunMuzzle(g);const bx=m.x-m.dx*70,by=m.y-m.dy*70;for(let k=0;k<16;k++)smokeP(bx,by,-m.dx*rnd(60,220)+rnd(-40,40),-m.dy*rnd(60,220)+rnd(-40,40),rnd(1.5,3),rnd(5,9),1);for(let k=0;k<6;k++)dustP(bx,gY(bx)-2,-m.dx*rnd(40,160)+rnd(-60,60),-rnd(20,80),rnd(1,2),rnd(4,7));}}catch(e){}return r;};
+
+// ---------- projectile art ----------
+var _drawProj15e=drawProj;drawProj=function(){const hid=[];for(let k=PROJ.length-1;k>=0;k--)if(PROJ[k].w.draw==='spear'||PROJ[k].w.draw==='disc'){hid.push(PROJ[k]);PROJ.splice(k,1);}
+ try{_drawProj15e();}finally{for(const p of hid)PROJ.push(p);}
+ for(const p of hid){if(p.dead)continue;ctx.save();ctx.translate(p.x,p.y);
+  if(p.w.draw==='spear'){ctx.rotate(Math.atan2(p.vy,p.vx));ctx.fillStyle='#8d939a';ctx.fillRect(-22,-1,22,2);ctx.fillStyle='#c9ced3';ctx.fillRect(-22,-1,22,0.7);ctx.fillStyle='#5b6066';ctx.beginPath();ctx.moveTo(0,-2.2);ctx.lineTo(6,0);ctx.lineTo(0,2.2);ctx.fill();ctx.fillStyle='#5a3a22';ctx.fillRect(-26,-1.6,4,1);ctx.fillRect(-26,0.6,4,1);}
+  else{ctx.rotate(p.spin||0);ctx.fillStyle='#3a3f45';ctx.beginPath();ctx.ellipse(0,0,7,2.6,0,0,6.283);ctx.fill();ctx.fillStyle='#9aa0a6';ctx.beginPath();ctx.ellipse(0,-0.4,5.6,1.6,0,0,6.283);ctx.fill();ctx.fillStyle='#2a2c30';ctx.fillRect(-1,-1,2,2);}
+  ctx.restore();}};
+
+// ---------- gun art ----------
+Object.assign(G8TOP,{
+ r22(){const P=new G8P(104,26);P.poly([[0,8],[20,7],[21,14],[8,16],[0,15]],'bwood');P.box(0,8,2,8,'dark');P.box(20,7,22,7,'dark');P.box(20,6,22,1,'dark','flat');P.cyl(42,9,50,1.6,'steel');P.box(90,7,3,4,'dark');
+  P.box(30,2,26,4,'dark','cyl');g8lens(P,54,2);P.box(32,6,3,2,'dark');P.box(52,6,3,2,'dark');P.poly([[26,14],[31,14],[29,21],[24,20]],'bwood');P.box(33,14,6,4,'dark');P.box(44,8,8,2,'steel','flat');return [P,34,13,102,9,30,8,1];},
+ spear(){const P=new G8P(100,30);P.poly([[0,12],[16,11],[17,18],[4,20],[0,18]],'dark');P.box(16,10,40,8,'olive');P.box(16,9,40,1,'olive','flat');P.cyl(56,12,36,3,'steel');P.box(18,18,34,4,'dark');for(let x=20;x<50;x+=4)P.px(x,20,G8R.dark[5]);
+  P.box(58,11,34,1,'steel','flat');P.poly([[92,9],[99,12],[92,15]],'steel');P.poly([[24,18],[30,18],[28,27],[22,26]],'dark');P.box(60,15,3,8,'rubber');P.line(40,18,62,12,1,'rubber');return [P,32,16,98,12,28,8,1];},
+ disc(){const P=new G8P(96,34);P.box(0,10,4,10,'rubber');P.poly([[4,11],[20,10],[20,17],[4,19]],'dark');P.box(20,8,36,12,'dark');P.box(20,7,36,1,'dark','flat');P.cyl(56,11,30,5,'steel');for(let x=60;x<84;x+=5)P.box(x,10,1,7,'dark','flat');
+  P.ell(40,4,13,4,'steel','ball');P.ell(40,3,9,2,'steel','ball');for(let x=30;x<52;x+=4)P.px(x,2,G8R.steel[2]);P.poly([[26,20],[32,20],[30,29],[24,28]],'dark');P.box(34,20,10,8,'dark');P.box(86,12,6,4,'dark');return [P,32,18,94,13,30,8,1];},
+ at57(){const T=g8cannon({len:120,bore:6,col:'olive'});return T;},
+ rr106(){const P=new G8P(150,30);P.cyl(6,10,120,7,'olive');P.box(6,9,120,1,'olive','flat');P.poly([[0,9],[8,8],[8,19],[0,18]],'dark');for(let x=2;x<7;x+=2)P.px(x,13,G8K);
+  P.cyl(126,9,16,9,'olive');P.box(142,11,6,5,'dark');P.box(50,17,30,5,'dark');P.box(60,5,22,4,'dark');g8lens(P,80,5);for(let x=20;x<120;x+=25)P.box(x,10,2,7,'dark','flat');P.box(30,17,8,8,'dark');return [P,50,16,148,13,40,8,2];},
+});
+Object.assign(G8MAP,{r22:['r22','tripod',40],spear:['spear','tripod',40],disc:['disc','tripod',42],at57:['at57','carriage',54],rr106:['rr106','tripod',42]});
+var _bpg15e=buildPremiumGuns;buildPremiumGuns=function(){_bpg15e();for(const k of ['r22','spear','disc','at57','rr106']){const [tk,bk,h]=G8MAP[k];try{const T=G8TOP[tk]();const tc=T[0].render();const B=G8BASE[bk](h);const bc=B[0].render();
+  GSPR[k]={base:bc,top:tc,bw:bc.width,bh:bc.height,box:B[3],tw:tc.width,th:tc.height,tpx:T[1],tpy:T[2],mzx:T[3]-T[1],mzy:T[4]-T[2],pvx:B[1]-B[3],pvy:bc.height-B[2],ejx:T[5]-T[1],ejy:T[6]-T[2],cas:T[7],prem:1};}catch(e){console.error('gun art',k,e);}}};
+
+// ================= v15: sandbox extras — wrecking crane with drop-ball, strapped crate stack =================
+// ---------- WRECKING CRANE ----------
+SPECS.wreckcrane={name:'Wrecking crane',sub:'Lattice crane · shoot the cable to drop the wrecking ball',build(){const B=new Builder(6.6,7.6,0.2);
+ const Y='#c9a13a',YD='#8a6a22',YH='#e2bf62',ST='#4b5056';
+ trackLoop(B,[[0.2,0.05],[2.6,0.05],[2.75,0.35],[2.6,0.66],[0.2,0.66],[0.05,0.35]]);
+ for(const x of [0.45,0.95,1.45,1.95,2.4]){B.circ(M.STEEL,x,0.35,0.2,{col:'#5a5e64'});B.circ(M.STEEL,x,0.35,0.08,{col:'#2a2c30'});}
+ B.rect(M.STEEL,0.3,0.66,2.3,0.18,{col:ST});
+ B.poly(M.STEEL,[[0.3,0.84],[1.7,0.84],[1.7,2.0],[1.3,2.2],[0.3,2.2]],{col:Y,part:20});
+ B.rect(M.GLASS,1.2,1.3,0.42,0.66,{col:'#2b3440',part:20});B.line(M.STEEL,1.2,1.62,1.62,1.62,1.2,{col:YD,part:20});
+ B.poly(M.STEEL,[[0.05,0.84],[0.34,0.84],[0.34,1.9],[0.05,1.9]],{col:'#5d5546',part:20});
+ for(let k=0;k<3;k++)B.line(M.STEEL,0.42,1.0+k*0.2,1.05,1.0+k*0.2,1.4,{col:YD,part:20,only:[M.STEEL]});
+ B.rect(M.STEEL,0.3,2.2,1.4,0.08,{col:YH,part:20});
+ const b0=[1.5,2.1],b1=[5.2,7.0];
+ B.line(M.STEEL,b0[0],b0[1],b1[0],b1[1],3.2,{col:Y});B.line(M.STEEL,b0[0]+0.42,b0[1]-0.28,b1[0]+0.42,b1[1]-0.28,3.2,{col:Y});
+ for(let t=0;t<1;t+=0.075){const x0=b0[0]+(b1[0]-b0[0])*t,y0=b0[1]+(b1[1]-b0[1])*t;const t2=Math.min(1,t+0.075);const x1=b0[0]+(b1[0]-b0[0])*t2,y1=b0[1]+(b1[1]-b0[1])*t2;
+  B.line(M.STEEL,x0,y0,x1+0.42,y1-0.28,1.5,{col:YD});B.line(M.STEEL,x0+0.42,y0-0.28,x1,y1,1.5,{col:YD});}
+ B.line(M.STEEL,b0[0]+0.1,b0[1]+0.05,b1[0]+0.1,b1[1]+0.05,1.2,{col:YH,only:[M.STEEL]});
+ B.circ(M.STEEL,5.5,7.0,0.2,{col:ST});B.circ(M.STEEL,5.5,7.0,0.08,{col:'#2a2c30'});
+ B.rect(M.STEEL,5.47,3.55,0.06,3.35,{col:'#3a3d42',part:30});
+ B.poly(M.STEEL,[[5.32,3.3],[5.68,3.3],[5.68,3.56],[5.32,3.56]],{col:ST,part:30});
+ B.circ(M.STEEL,5.5,3.2,0.1,{col:'#6b7178',part:30});
+ ell(B,M.STEEL,5.5,2.25,0.92,0.9,{col:'#3e4248',part:31});
+ ell(B,M.STEEL,5.25,2.52,0.42,0.36,{col:'#5a6068',part:31,only:[M.STEEL]});
+ ell(B,M.STEEL,5.12,2.64,0.16,0.13,{col:'#868d95',part:31,only:[M.STEEL]});
+ B.rect(M.STEEL,5.36,3.08,0.28,0.12,{col:ST,part:31});
+ B.line(M.STEEL,1.0,2.2,5.45,7.1,1.2,{col:'#3a3d42'});
+ return B;}};
+// ---------- CRATE STACK ----------
+SPECS.cratestack={name:'Crate stack',sub:'Strapped wooden crates · splinters and dents',build(){const B=new Builder(1.9,3.9,0.1);
+ const cols=['#9a7040','#a87c48','#8e6638'];
+ const crates=[[0.05,0,0.9,0.9],[0.98,0,0.86,0.9],[0.2,0.92,0.8,0.8],[1.02,0.92,0.82,0.8],[0.08,1.74,0.86,0.86],[0.96,1.74,0.88,0.86],[0.45,2.62,0.95,0.9]];
+ crates.forEach(([x,y,w,h],k)=>{const c=cols[k%3];B.rect(M.WOOD,x,y,w,h,{col:c,part:50+k});
+  B.rect(M.WOOD,x+0.06,y+0.06,w-0.12,h-0.12,{col:k%2?'#9c7442':'#a67a46',part:50+k,only:[M.WOOD]});
+  B.line(M.WOOD,x+0.06,y+0.06,x+w-0.06,y+h-0.06,2,{col:'#7a542c',part:50+k,only:[M.WOOD]});
+  B.line(M.WOOD,x+w-0.06,y+0.06,x+0.06,y+h-0.06,2,{col:'#7a542c',part:50+k,only:[M.WOOD]});
+  B.rect(M.WOOD,x,y+h-0.05,w,0.05,{col:'#6e4c26',part:50+k,only:[M.WOOD]});
+  for(const [bx,by] of [[x+0.04,y+0.04],[x+w-0.06,y+0.04],[x+0.04,y+h-0.06],[x+w-0.06,y+h-0.06]])B.rect(M.STEEL,bx,by,0.03,0.03,{col:'#4a4d52',part:50+k});
+  B.rect(M.STEEL,x+w*0.5-0.03,y,0.06,h,{col:'#5b6066',part:50+k});
+  if(k%2===0)B.rect(M.WOOD,x+0.12,y+h*0.4,0.22,0.1,{col:'#d8c9a0',part:50+k,only:[M.WOOD]});});
+ return B;}};
+for(const s0 of SPAWN){if(s0[0]==='stuff'){for(const k of ['wreckcrane','cratestack'])if(!s0[2].includes(k))s0[2].push(k);}}
+
+// ---------- mechanics ----------
+function dropPiece15(T,ids,vx,vy,va){const cells=[];for(let i=0;i<T.mat.length;i++)if(ids.includes(T.part[i])&&isSolid[T.mat[i]])cells.push(i);if(cells.length<4)return null;
+ const n0=BODIES.length;extractBody(T,cells,vx,vy,va,cells.length>800);return BODIES.length>n0?BODIES[BODIES.length-1]:null;}
+function extraTick15(dt){for(const T of targets){if(T.tumb)continue;
+  if(T.key==='wreckcrane'){if(T.wcDrop)continue;let ball=0;for(let i=0;i<T.mat.length;i++)if(T.part[i]===31&&isSolid[T.mat[i]])ball++;
+   if(T.wcB0===undefined){T.wcB0=ball||1;continue;}
+   const w=T.w,N=w*T.h,seen=new Uint8Array(N),st=[];
+   for(let i=0;i<N;i++)if(T.part[i]!==30&&T.part[i]!==31&&isSolid[T.mat[i]]){seen[i]=1;st.push(i);}
+   let held=false;while(st.length&&!held){const i=st.pop();const x=i%w;for(const j of [x>0?i-1:-1,x<w-1?i+1:-1,i-w,i+w]){if(j<0||j>=N||seen[j]||!isSolid[T.mat[j]])continue;if(T.part[j]===31){held=true;break;}seen[j]=1;st.push(j);}}
+   if(!held&&ball>0){T.wcDrop=1;const b=dropPiece15(T,[31,30],0,0,0);if(b){b.roll15=1;b.src=T;}
+    SND.play('crack',0.8);UI.evt&&UI.evt('WRECKING BALL DROPPED',T.name);}
+ }}
+}
+var _updB15f=updBodies;updBodies=function(dt){_updB15f(dt);try{for(const b of BODIES){if(!b.roll15)continue;const hh=bodyHH(b);
+  if(b.y+hh>=gY(b.x)-3){b.vx*=Math.exp(-dt*0.35);b.va=-b.vx/(b.h/2)*0.9;}
+  const sp=Math.hypot(b.vx,b.vy);
+  for(const O of targets){if(b.src===O)continue;if(b.x+b.w/2<O.x||b.x-b.w/2>O.x+O.w||b.y+b.h/2<O.y||b.y-b.h/2>O.y+O.h)continue;
+   const r=b.w/2;let hit=false;for(let a=0;a<12&&!hit;a++){const j=tIdx(O,b.x+Math.cos(a*0.5236)*r,b.y+Math.sin(a*0.5236)*r);if(j>=0&&isSolid[O.mat[j]])hit=true;}
+   if(!hit)continue;if(sp<60)continue;if(b.hitT15&&NOW-b.hitT15<0.25)continue;b.hitT15=NOW;
+   const dir=Math.sign(b.vx)||1;const cx=b.x+dir*r*0.8;
+   for(let yy=-Math.floor(r*0.7);yy<=r*0.7;yy++)for(let xx=-Math.floor(r*0.5);xx<=r*0.5;xx++){const j=tIdx(O,cx+xx,b.y+yy);if(j<0||!isSolid[O.mat[j]])continue;if(Math.hypot(xx,yy)>r*0.75)continue;const m=O.mat[j];
+    if(MATS[m].dummy){dummyHit(O,O.part[j],dir*200,-60,false,200);continue;}
+    if(Math.random()<0.75){if(Math.random()<0.3)debris(O.x+(j%O.w),O.y+((j/O.w)|0),dir*rnd(60,220),-rnd(20,140),O.base[j]);removeCell(O,j,true);}}
+   for(let yy=-r;yy<=r;yy++)for(let xx=-r;xx<=r;xx++){const x=Math.floor(cx+xx-O.x),y=Math.floor(b.y+yy-O.y);if(x>=0&&y>=0&&x<O.w&&y<O.h&&O.mat[y*O.w+x])reshade(O,x,y);}O.isl=1;
+   if((TUMBLE.has(O.key)||(typeof smallT==='function'&&smallT(O)))&&!O.tumb)tumbleT(O,dir*Math.min(400,sp*0.8),-80,dir*3);
+   b.vx*=0.7;SND.play('thud',1);addShake(5);}
+ }}catch(e){console.error(e);}};
+var _upd15f=update;update=function(dt,rdt){_upd15f(dt,rdt);try{extraTick15(dt);}catch(e){console.error(e);}};
+
+// ================= v15g: Colossus bigger + more durable, robot art polish, Magnar pulls loose debris =================
+// ---- bigger Colossus: scale its drawing by 1.28 during build ----
+(function(){const S=1.28;const ob=SPECS.colossus.build;
+ SPECS.colossus.build=function(){const OB=Builder;let scaled=null;
+  function SB(w,h,ox){const B=new OB(w*S,h*S,(ox||0)*S);scaled=B;
+   const P=p=>[p[0]*S,p[1]*S];
+   const o2=o=>{if(!o)return o;return o;};
+   const wrap=(name,fn)=>{B[name]=fn;};
+   const rp=B.poly.bind(B),rr=B.rect.bind(B),rc=B.circ.bind(B),rg=B.ring.bind(B),rl=B.line.bind(B),rpa=B.path.bind(B),rs=B.slab.bind(B),rla=B.layers.bind(B);
+   B.poly=(m,Pp,o)=>rp(m,Pp.map(P),o);
+   B.rect=(m,x,y,w,h,o)=>rr(m,x*S,y*S,w*S,h*S,o);
+   B.circ=(m,x,y,r,o)=>rc(m,x*S,y*S,r*S,o);
+   B.ring=(m,x,y,a,b,o)=>rg(m,x*S,y*S,a*S,b*S,o);
+   B.line=(m,x1,y1,x2,y2,t,o)=>rl(m,x1*S,y1*S,x2*S,y2*S,t*S,o);
+   B.path=(m,Pp,t,o,c)=>rpa(m,Pp.map(P),t*S,o,c);
+   B.slab=(m,x1,y1,x2,y2,t,o)=>rs(m,x1*S,y1*S,x2*S,y2*S,t*S,o);
+   if(rla)B.layers=(x1,y1,x2,y2,L,o)=>rla(x1*S,y1*S,x2*S,y2*S,L.map(l=>[l[0],l[1]*S,l[2]]),o);
+   return B;}
+  SB.prototype=OB.prototype;
+  Builder=SB;let B;try{B=ob();}finally{Builder=OB;}
+  return B;};
+})();
+// tougher Colossus armour
+var _spawnT15g=spawnTarget;spawnTarget=function(k,x){const T=_spawnT15g(k,x);if(T&&T.key==='colossus'){try{for(let i=0;i<T.ke.length;i++){const m=T.mat[i];if(!m||!isSolid[m])continue;T.ke[i]=Math.max(T.ke[i]*3.2,MATS[m].metal?22:T.ke[i]*1.6);}T.k0=null;coloInit15(T);if(!COLO15.list.includes(T))COLO15.list.push(T);}catch(e){console.error(e);}}return T;};
+
+// ---- Magnar: redraw with a heavier armoured body, big front magnet on an arm, coil stacks ----
+SPECS.magnar.build=function(){const B=new Builder(3.4,3.4,0.3);
+ const RD='#8e2f28',RD2='#a8403a',RDD='#5e1e1a',GY='#5f666e',GY2='#79818a',GYD='#3c4147',CU='#b8753d',CUD='#7a4a22';
+ // heavy wheels with hubs and fenders
+ B.poly(M.LIQM,[[0.3,0.42],[3.1,0.42],[3.1,0.86],[0.3,0.86]],{col:GYD});
+ for(const x of [0.78,1.7,2.62]){B.circ(M.RUBBER,x,0.4,0.4,{col:'#1d1d20'});B.circ(M.RUBBER,x,0.4,0.33,{col:'#2a2a2e',only:[M.RUBBER]});
+  for(let k=0;k<6;k++){const a=k*1.047;B.line(M.STEEL,x,0.4,x+Math.cos(a)*0.26,0.4+Math.sin(a)*0.26,1.4,{col:'#4a4e54'});}
+  B.circ(M.STEEL,x,0.4,0.17,{col:'#6b7178'});B.circ(M.STEEL,x,0.4,0.07,{col:'#2a2c30'});
+  for(let k=0;k<8;k++){const a=k*0.785;B.rect(M.RUBBER,x+Math.cos(a)*0.38-0.02,0.4+Math.sin(a)*0.38-0.02,0.04,0.04,{col:'#101012',only:[M.RUBBER]});}}
+ B.line(M.LIQM,0.32,0.84,3.08,0.84,1.4,{col:RBR,only:[M.LIQM]});
+ // chassis
+ B.poly(M.LIQM,[[0.42,0.82],[3.0,0.82],[3.12,1.1],[0.36,1.1]],{col:'#474c53'});
+ // armoured body: sloped front, panel lines, vents, hazard band
+ B.poly(M.LIQM,[[0.62,1.06],[2.92,1.06],[3.04,2.3],[2.78,2.62],[0.98,2.62],[0.6,2.2]],{col:GY,part:150});
+ B.poly(M.LIQM,[[1.02,2.28],[2.8,2.28],[2.76,2.56],[1.0,2.56]],{col:GY2,part:150,only:[M.LIQM]});
+ B.poly(M.LIQM,[[0.64,1.1],[1.0,1.1],[1.06,2.2],[0.62,2.16]],{col:'#6b727a',part:150,only:[M.LIQM]});
+ B.line(M.LIQM,0.66,1.86,2.98,1.86,1.4,{col:GYD,part:150,only:[M.LIQM]});
+ B.line(M.LIQM,1.9,1.1,1.9,1.84,1.2,{col:GYD,part:150,only:[M.LIQM]});
+ for(let k=0;k<5;k++)B.line(M.LIQM,2.06+k*0.14,1.24,2.06+k*0.14,1.7,1.6,{col:GYD,part:150,only:[M.LIQM]});
+ for(let k=0;k<6;k++)B.poly(M.LIQM,[[1.12+k*0.12,1.16],[1.18+k*0.12,1.16],[1.12+k*0.12,1.3],[1.06+k*0.12,1.3]],{col:k%2?'#2a2c30':'#c9a13a',part:150,only:[M.LIQM]});
+ rivets14(B,[[0.74,1.2],[2.9,1.2],[1.08,2.46],[2.7,2.46],[1.96,1.78]],M.LIQM,'#c9c1ad',150);
+ // head: sensor turret on top with amber optics and antenna
+ B.poly(M.LIQM,[[1.3,2.6],[2.3,2.6],[2.36,3.0],[2.16,3.16],[1.42,3.16],[1.24,3.0]],{col:'#6a717a',part:152});
+ B.poly(M.LIQM,[[1.4,3.0],[2.2,3.0],[2.16,3.12],[1.44,3.12]],{col:'#7d858e',part:152,only:[M.LIQM]});
+ B.rect(M.GLASS,1.3,2.76,0.7,0.16,{col:'#141517',part:152});B.rect(M.ELEC,1.36,2.8,0.22,0.08,{col:'#e0a040',part:152,only:[M.ELEC]});B.circ(M.ELEC,1.86,2.84,0.04,{col:'#c8802f',part:152,only:[M.ELEC]});
+ B.line(M.STEEL,2.22,3.14,2.34,3.4,1.2,{col:QGR3});B.circ(M.ELEC,2.34,3.4,0.035,{col:'#c8802f'});
+ // magnet arm: shoulder joint, hydraulic piston, big horseshoe magnet facing forward (left)
+ rj14(B,0.86,1.7,0.17);
+ taper13(B,M.LIQF,[0.86,1.7],[0.52,1.42],0.26,0.22,{col:QGR});
+ B.line(M.STEEL,0.98,1.46,0.66,1.22,2.2,{col:'#9aa0a6'});
+ // horseshoe: outer red U opening to the left, pale pole shoes
+ B.poly(M.STEEL,[[0.02,0.78],[0.34,0.72],[0.66,0.86],[0.82,1.2],[0.8,1.56],[0.62,1.88],[0.3,2.0],[0.0,1.96],[0.0,1.66],[0.3,1.68],[0.48,1.52],[0.52,1.22],[0.46,1.02],[0.28,0.96],[0.02,1.0]],{col:RD,part:155});
+ B.poly(M.STEEL,[[0.1,0.8],[0.34,0.78],[0.56,0.92],[0.46,1.0],[0.28,0.92],[0.1,0.94]],{col:RD2,part:155,only:[M.STEEL]});
+ B.poly(M.STEEL,[[0.02,0.74],[0.26,0.72],[0.26,1.02],[0.02,1.02]],{col:'#c9ced3',part:155});
+ B.poly(M.STEEL,[[0.0,1.64],[0.26,1.66],[0.26,2.0],[0.0,1.98]],{col:'#c9ced3',part:155});
+ B.line(M.STEEL,0.04,0.88,0.24,0.88,1.2,{col:'#8d939a',part:155,only:[M.STEEL]});B.line(M.STEEL,0.02,1.82,0.24,1.83,1.2,{col:'#8d939a',part:155,only:[M.STEEL]});
+ B.circ(M.STEEL,0.66,1.36,0.035,{col:'#d9d2c2',part:155,only:[M.STEEL]});
+ // coil stacks on the back: copper windings with iron cores
+ for(const x of [2.98]){B.poly(M.LIQM,[[x-0.08,1.1],[x+0.36,1.1],[x+0.36,2.34],[x-0.08,2.34]],{col:QGR2,part:156});
+  B.rect(M.STEEL,x+0.08,1.14,0.12,1.16,{col:'#55595e',part:156});
+  for(let k=0;k<8;k++)B.rect(M.COPPER,x-0.02,1.18+k*0.14,0.32,0.08,{col:k%2?CU:'#c9854a',part:156});
+  B.rect(M.LIQM,x-0.1,2.3,0.4,0.08,{col:RBR,part:156});}
+ MECHGRP.magnar=[[150,'plate',0.8],[152,'plate',0.76],[155,'plate',0.75]];
+ return B;};
+
+// ---- Arccoil: copper windings on the tesla coil ----
+(function(){const ob=SPECS.arccoil.build;SPECS.arccoil.build=function(){const B=ob();
+ for(let k=0;k<7;k++)B.rect(M.COPPER,1.04,3.98+k*0.035,0.26,0.018,{col:k%2?'#c27f45':'#8a5226'});
+ B.line(M.COPPER,0.98,3.96,1.36,3.96,2,{col:'#6e3f1c'});
+ return B;};})();
+
+// ---- Hivewright polish: bronze trim, wing-case sheen, leg plating ----
+(function(){const ob=SPECS.hivewright.build;SPECS.hivewright.build=function(){const B=ob();
+ // bronze wing-case covers over the abdomen with ribs
+ B.poly(M.LIQM,[[1.86,1.86],[2.4,2.02],[3.0,1.9],[3.08,2.1],[2.78,2.3],[2.2,2.32],[1.84,2.12]],{col:'#8a6a3a',part:155,only:[M.LIQM]});
+ for(let k=0;k<5;k++)B.line(M.LIQM,2.0+k*0.2,1.92,2.04+k*0.2,2.26,1.2,{col:'#5e4726',part:155,only:[M.LIQM]});
+ B.path(M.LIQM,[[1.92,2.12],[2.5,2.24],[3.02,2.1]],1.2,{col:'#b08a4e',part:155,only:[M.LIQM]});
+ // thorax bronze band and vents
+ B.line(M.LIQM,0.84,1.26,1.86,1.2,1.6,{col:'#a4814a',part:150,only:[M.LIQM]});
+ // leg armour plates on near legs
+ for(const [a,b] of [[[1.25,1.15],[0.95,0.75]],[[1.55,1.1],[1.45,0.6]],[[1.9,1.1],[2.05,0.6]],[[2.2,1.15],[2.55,0.75]]])segPlate(B,170,a,b,0.06,0.05,'#555b62',M.LIQF);
+ // head crest
+ B.poly(M.LIQM,[[0.56,2.2],[0.66,2.42],[0.8,2.18]],{col:'#8a6a3a',part:152});
+ return B;};})();
+// ---- Carapace polish: shell ridges, bronze rivet rows ----
+(function(){const ob=SPECS.carapace.build;SPECS.carapace.build=function(){const B=ob();
+ const plates=[[160,0.42,1.12,2.86],[161,1.02,1.86,3.2],[162,1.76,2.58,3.16],[163,2.48,3.16,2.8]];
+ for(const [id,x0,x1,top] of plates){const xm=(x0+x1)/2;
+  B.line(M.HHS,xm,2.36,xm,top-0.16,1.6,{col:'#553a28',part:id,only:[M.HHS]});
+  for(const xx of [x0+0.1,x1-0.1])B.circ(M.HHS,xx,2.24,0.022,{col:'#d9d2c2',part:id,only:[M.HHS]});
+  B.line(M.HHS,x0+0.05,2.16,x1-0.05,2.16,1.2,{col:'#a37a58',part:id,only:[M.HHS]});}
+ return B;};})();
+
+// ---- Magnar pulls loose debris chunks (particles) and small loose objects too ----
+var _magTick15g=magTick15;magTick15=function(T,dt){_magTick15g(T,dt);const cx=T.x+T.w*0.12,cy=T.y+T.h*0.5;
+ try{for(let k=0;k<PN;k++){if(PT[k]!==P_DEB&&PT[k]!==P_SPALL)continue;const dx=cx-PX[k],dy=cy-PY[k],d=Math.hypot(dx,dy);if(d>560||d<24)continue;const f=(1-d/560)*1400;PVX[k]+=dx/d*f*dt;PVY[k]+=dy/d*f*dt-GFX*dt*0.25;if(PLIFE[k]<6)PLIFE[k]=6;}}catch(e){}
+ for(const O of targets){if(O===T||O.tumb||O.key==='colossus')continue;if(O.w*O.h>140*140)continue;if(!TUMBLE.has(O.key)&&O.w>90)continue;
+  const ox=O.x+O.w/2,dx=cx-ox,d=Math.abs(dx);if(d>760||d<O.w/2+T.w*0.3)continue;const dir=Math.sign(dx);
+  O.magV15=(O.magV15||0)+dir*(1-d/760)*300*dt;O.magV15*=Math.exp(-dt*1.2);
+  if(Math.abs(O.magV15)>4){const step=O.magV15*dt;let blocked=false;for(const Q of targets){if(Q===O||Q===T)continue;if(step>0?(Q.x>=O.x+O.w-2&&Q.x<O.x+O.w+step+2):(Q.x+Q.w<=O.x+2&&Q.x+Q.w>O.x+step-2)){if(Q.y<O.y+O.h&&Q.y+Q.h>O.y+4)blocked=true;}}
+   if(!blocked){O.x+=step;}}}
+};
+// ---- Colossus rises back up as it regenerates (never stays sunk in a crater or buried after regrowing its legs) ----
+var _coloTick15g=coloTick15;coloTick15=function(dt){_coloTick15g(dt);
+ try{for(const T of COLO15.list){if(!targets.includes(T)||T.held||T.tumb)continue;let r;
+   if(T.k0&&T.k0.mat.length===T.mat.length){ // rest height based on the ORIGINAL footprint, so lost legs don't sink it
+    const H=T.k0,w=T.w;let best=1e9;for(let x=0;x<w;x+=3){let by=-1;for(let y=T.h-1;y>=0;y--){if(isSolid[H.mat[y*w+x]]){by=y;break;}}if(by<0)continue;const s=gY(T.x+x+0.5);const ry=s-by-1;if(ry<best)best=ry;}
+    r=best===1e9?T.y:best;}else r=restY(T,false);
+   if(T.y>r+1){const up=Math.min(T.y-r,Math.max(2,Math.round(dt*260)));moveT(T,0,-up);T.fall=0;}
+ }}catch(e){console.error(e);}
+};
+
 
 </script></body></html>
