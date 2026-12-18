@@ -5627,5 +5627,88 @@ var _coloTick15g=coloTick15;coloTick15=function(dt){_coloTick15g(dt);
  }}catch(e){console.error(e);}
 };
 
+// ================= v15h: reshape instead of shatter (finish) — soft food/fruit/jelly squashes, dents and slumps instead of bursting; ice chips & dents instead of spraying =================
+// Model: shots never destroy soft cells (removed cells are put back). Each hit squashes the object: the soft body is resampled
+// shorter and wider about its base (mass conserved, texture stays coherent), plus a local dent bowl around the hit that pushes
+// the surface in along the shot direction. Detached soft bits drop straight down onto the body.
+const SOFT15H=new Uint8Array(128);for(const k of ['PULP','RIND','FRUIT','SKIN','SEED','CAKE','CREAM','HUSK'])if(M[k]!==undefined)SOFT15H[M[k]]=1;
+const ICEK15H=new Set(['iceswan']);
+const FLD15H=['mat','ke','fl','part','pid','pc','base','heat'];
+function isSoft15h(T,i){const m=T.mat[i];if(!m)return false;if(SOFT15H[m])return true;if(ICEK15H.has(T.key)&&(m===M.GLASS||m===M.PORC))return true;if(T.key==='coconut'&&(m===M.WOOD||m===M.SEED))return true;return false;}
+function softTarget15h(T){if(T.soft15h!==undefined)return T.soft15h;let s=ICEK15H.has(T.key);if(!s)for(let i=0;i<T.mat.length;i++)if(SOFT15H[T.mat[i]]){s=true;break;}T.soft15h=s;return s;}
+const empty15h=(T,i)=>!T.mat[i]||T.mat[i]===M.INT;
+function clear15h(T,i){const m=T.mat[i];T.mat[i]=(!ARMOUR[m]&&T.P.back&&T.P.back[i]&&m!==M.INT)?M.INT:M.AIR;T.ke[i]=0;T.heat[i]=0;}
+function shadeAll15h(T){for(let y=0;y<T.h;y++)for(let x=0;x<T.w;x++){const i=y*T.w+x;if(T.mat[i]){if(!MATS[T.mat[i]].glass)T.base[i]=shadeCell(T,x,y);T.px[i]=T.heat[i]?blendHot(T.base[i],T.heat[i]):T.base[i];}else{T.base[i]=0;T.px[i]=0;}dirty(T,x,y);}}
+function snap15h(T){const o={n:0};for(const f of FLD15H)o[f]=T[f].slice();for(let i=0;i<T.mat.length;i++)if(isSoft15h(T,i))o.n++;return o;}
+function softBox15h(T,S){const w=T.w,h=T.h;let x0=w,x1=-1,y0=h,y1=-1,n=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;const m=S?S.mat[i]:T.mat[i];if(!m)continue;const soft=SOFT15H[m]||(ICEK15H.has(T.key)&&(m===M.GLASS||m===M.PORC))||(T.key==='coconut'&&(m===M.WOOD||m===M.SEED));if(!soft)continue;n++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}return {x0,x1,y0,y1,n};}
+// squash: vertical scale sv (<1), horizontal scale sh (>1); v15c: inverse mapping from the original snapshot, per connected
+// piece, about each piece's own base -> the silhouette is the original shape scaled (rounded stays rounded), sits on its base.
+function softComps15h(S,w,h,ice){const N=w*h,lab=new Int32Array(N),comps=[];const isS=(i)=>{const m=S.mat[i];return !!m&&(SOFT15H[m]||(ice&&(m===M.GLASS||m===M.PORC))||(S.key15h==='coconut'&&(m===M.WOOD||m===M.SEED)));};
+ for(let s=0;s<N;s++){if(lab[s]||!isS(s))continue;const cells=[];lab[s]=1;const st=[s];
+  while(st.length){const i=st.pop();cells.push(i);const x=i%w,y=(i/w)|0;
+   for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const xx=x+a,yy=y+b;if((!a&&!b)||xx<0||yy<0||xx>=w||yy>=h)continue;const j=yy*w+xx;if(!lab[j]&&isS(j)){lab[j]=1;st.push(j);}}}
+  comps.push(cells);}
+ return comps;}
+function squashSoft15h(T,sv,sh,dent){const w=T.w,h=T.h;ownArrays(T);if(!T.o15h||T.o15h.mat.length!==T.mat.length)T.o15h=snap15h(T);const S=T.o15h;S.key15h=T.key;const B=softBox15h(T,S);if(!B.n)return;
+ const ice=ICEK15H.has(T.key);
+ for(let i=0;i<w*h;i++)if(isSoft15h(T,i))clear15h(T,i);
+ const comps=softComps15h(S,w,h,ice);
+ for(const cells of comps){let x0=w,x1=-1,y0=h,y1=-1;for(const i of cells){const x=i%w,y=(i/w)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
+  const yb=y1+1;const cx=(x0+x1+1)/2;
+  const halfW=Math.max(cx-x0,x1+1-cx);let shc=Math.min(sh,(cx+0.5)/halfW,(w-0.5-cx)/halfW);shc=Math.max(1,shc);
+  const inC=new Uint8Array(w*h);for(const i of cells)inC[i]=1;
+  const softS=(x,y)=>{if(x<0||y<0||x>=w||y>=h)return -1;const j=y*w+x;return inC[j]?j:-1;};
+  const dx0=Math.max(0,Math.floor(cx-(cx-x0)*shc-1)),dx1=Math.min(w-1,Math.ceil(cx+(x1+1-cx)*shc+1));
+  const dy0=Math.max(0,Math.floor(yb-(yb-y0)*sv-1));
+  for(let y=dy0;y<=y1;y++)for(let x=dx0;x<=dx1;x++){const j=y*w+x;if(!empty15h(T,j))continue;
+   let sxc=cx+(x+0.5-cx)/shc, syc=yb+(y+0.5-yb)/sv;
+   let si=softS(Math.floor(sxc),Math.floor(syc));
+   if(si<0){let bd=2.2;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const k=softS(Math.floor(sxc)+a,Math.floor(syc)+b);if(k<0)continue;const dd=Math.hypot(Math.floor(sxc)+a+0.5-sxc,Math.floor(syc)+b+0.5-syc);if(dd<bd){bd=dd;si=k;}}}
+   if(si<0)continue;
+   for(const f of FLD15H)T[f][j]=S[f][si];}}
+ settleSoft15h(T);
+ shadeAll15h(T);T.isl=1;T.dmg++;}
+
+// soft bits fall straight down (grid y grows downward)
+function settleSoft15h(T){const w=T.w,h=T.h;ownArrays(T);
+ for(let pass=0;pass<h;pass++){let moved=0;
+  for(let y=h-2;y>=0;y--)for(let x=0;x<w;x++){const i=y*w+x;if(!isSoft15h(T,i))continue;const b=i+w;if(!empty15h(T,b))continue;
+   for(const f of FLD15H)T[f][b]=T[f][i];clear15h(T,i);moved=1;}
+  if(!moved)break;}}
+
+function hitSquash15h(T,cx,cy,power,ux,uy){if(!softTarget15h(T))return;const ice=ICEK15H.has(T.key);
+ T.sq15h=(T.sq15h||0)+1;const k=T.sq15h;
+ const step=ice?0.02:0.075;T.sv15h=(T.sv15h===undefined?1:T.sv15h)*(1-step*Math.min(power,3));const sv=Math.max(ice?0.8:0.5,T.sv15h);
+ T.dents15h=T.dents15h||[];
+ const B=softBox15h(T);const area=Math.max(1,B.n);const sh=1/sv;
+ const R=Math.max(4,Math.sqrt(area)*0.16)*Math.min(2,power);
+ T.dents15h.push({x:cx,y:cy,rx:R*1.3,ry:R,down:R*(ice?0.25:0.55),side:(ux||0)*R*0.25});
+ squashSoft15h(T,sv,sh,T.dents15h);}
+fruitBurst=function(T,X,Y,ux,uy,R){try{if(softTarget15h(T)){T.fb15h=1;hitSquash15h(T,X-T.x,Y-T.y,ICEK15H.has(T.key)?0.6:1.0,ux,uy);}}catch(e){console.error(e);}return 0;};
+// shot removals of soft cells / ice: put them back (mass conserved); squash once per shot per target
+let SHOT15H=0;const PEND15H=new Map();let FLUSH15H=0;
+function shotBegin15h(){SHOT15H++;}
+function schedule15h(){if(!FLUSH15H){FLUSH15H=1;setTimeout(flushPend15h,0);}}
+function shotEnd15h(){SHOT15H--;if(SHOT15H>0)return;schedule15h();}
+function flushPend15h(){FLUSH15H=0;if(SHOT15H>0){schedule15h();return;}for(const [T,L] of PEND15H){try{finishPend15h(T,L);}catch(e){console.error(e);}}PEND15H.clear();}
+function finishPend15h(T,L){if(!targets.includes(T)&&!(T.tumb&&BODIES.includes(T.tumb)))return;const w=T.w;ownArrays(T);
+ for(const c of L){const i=c.y*w+c.x;if(empty15h(T,i)){for(const f of FLD15H)T[f][i]=c.d[f];}}
+ let cx=0,cy=0;for(const c of L){cx+=c.x;cy+=c.y;}cx/=L.length;cy/=L.length;
+ const ice=ICEK15H.has(T.key);
+ if(T.fb15h){T.fb15h=0;} else hitSquash15h(T,cx,cy,ice?0.6:0.8,1,0);
+ if(ice){for(let k=0;k<Math.min(3,L.length>>3);k++)addP(P_DEB,T.x+cx,T.y+cy,rnd(-30,30),-rnd(5,30),rnd(0.6,1.0),1,0,L[k].d.base);}
+ shadeAll15h(T);}
+var _removeCell15h=removeCell;removeCell=function(T,i,noNb){if(T&&T.mat[i]&&isSoft15h(T,i)&&!(T.h0&&!T.hDead)){ownArrays(T);const o={};for(const f of FLD15H)o[f]=T[f][i];let L=PEND15H.get(T);if(!L)PEND15H.set(T,L=[]);L.push({x:i%T.w,y:(i/T.w)|0,d:o});}
+ return _removeCell15h(T,i,noNb);};
+function wrapShot15h(f){return function(){shotBegin15h();try{return f.apply(this,arguments);}finally{shotEnd15h();}};}
+carve=wrapShot15h(carve);exitCrater=wrapShot15h(exitCrater);stepSpall=wrapShot15h(stepSpall);
+
+// v15c: blasts (HEAT, HE, grenades, kegs...) also reshape soft targets instead of blowing them into pieces
+explode=wrapShot15h(explode);
+
+// v15c: soft cells removed outside a wrapped shot (HEAT jets, fragments, fire, delayed island cleanup) are put back too and the target squashes
+var _removeCell15h2=removeCell;removeCell=function(T,i,noNb){const pre=PEND15H.get(T);const n0=pre?pre.length:0;const r=_removeCell15h2(T,i,noNb);const L=PEND15H.get(T);if(!SHOT15H&&L&&L.length>n0)schedule15h();return r;};
+
+
 
 </script></body></html>
