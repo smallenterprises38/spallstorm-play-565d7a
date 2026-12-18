@@ -3805,5 +3805,654 @@ var _flipProto13g=flipProto;flipProto=function(P){if(P.flip)return P.flip;const 
 // force rebuild of any boot-time protos for remodelled keys not currently on the field
 for(const k of ['goliath','strider','mech','sentinel','paragon','bulwark','sedan','police','pickup','bus','tanker','truck']){if(PROTO[k]&&!targets.some(T=>T.key===k)){delete PROTO[k];}}
 
+// ================= v14a: cutaway (see-inside) is the default again; the outer armour shell is an optional setting =================
+(function(){let shell=false;try{shell=localStorage.getItem('spall.armourShell')==='1';}catch(e){}
+ SKIN_ON=shell;
+ for(const k in PROTO){const P=PROTO[k];if(P.skin&&P.skinMode!==SKIN_ON){const T2={w:P.w,h:P.h,mat:P.mat,pid:P.pid,pc:P.pc,fl:P.fl,part:P.part,hidc:P.hidc,hidM:P.hidM,skin:P.skin,skinc:P.skinc,skg:P.skg,seams:P.seams};T2.base=P.base;shadeAll(T2);P.skinMode=SKIN_ON;}}
+ for(const T of targets)if(T.skin)fullRepaint13(T);
+ renderSettings=function(){_renderSettings13();const p=$('setP');if(!p)return;const b=document.createElement('button');b.className='srow'+(SKIN_ON?' on':'');b.innerHTML='<span>Outer armour shell on tanks</span><i>'+(SKIN_ON?'ON':'OFF')+'</i>';
+  b.onclick=()=>{SKIN_ON=!SKIN_ON;try{localStorage.setItem('spall.armourShell',SKIN_ON?'1':'0');}catch(e){}
+   for(const k in PROTO){const P=PROTO[k];if(P.skin&&P.skinMode!==SKIN_ON){const T2={w:P.w,h:P.h,mat:P.mat,pid:P.pid,pc:P.pc,fl:P.fl,part:P.part,hidc:P.hidc,hidM:P.hidM,skin:P.skin,skinc:P.skinc,skg:P.skg,seams:P.seams};T2.base=P.base;shadeAll(T2);P.skinMode=SKIN_ON;}}
+   for(const T of targets)if(T.skin)fullRepaint13(T);try{GTHUMB={};THUMB={};}catch(e){}renderSettings();};
+  const done=[...p.querySelectorAll('button')].find(q=>q.textContent.trim()==='Done');if(done)p.insertBefore(b,done);else p.appendChild(b);};
+ window.SPALL_SKIN={setShell(on){if(!!on!==SKIN_ON){SKIN_ON=!!on;for(const T of targets)if(T.skin)fullRepaint13(T);}},get on(){return SKIN_ON;}};
+})();
+
+// ================= v14b: eight new tanks (cutaway interiors) — WW2: Sherman, T-34-85, Panzer IV, Churchill · modern: Abrams, Leopard 2, T-90, Challenger 2 =================
+function tkRun(B,o){const n=o.n,x0=o.x0,x1=o.x1,yb=o.yb||0.55,yt=o.yt||1.0,r=o.wr||0.34;
+ trackLoop(B,[[x0+0.35,0.05],[x1-0.4,0.05],[x1,yt*0.5],[x1-0.35,yt],[x0+0.3,yt],[x0,yt*0.55]]);
+ for(let k=0;k<n;k++)roadwheel(B,x0+0.55+k*(x1-x0-1.1)/Math.max(1,n-1),(yb+0.05)*0.62+r*0.1,r,k%2?{}:{wcol:o.wcol||'#585d61'});
+ roadwheel(B,x0+0.28,yt*0.62,r*0.8,{dcol:'#3d4145'});roadwheel(B,x1-0.3,yt*0.58,r*0.78);
+ if(o.ret)for(let k=0;k<o.ret;k++)B.circ(M.STEEL,x0+1.1+k*(x1-x0-2.2)/Math.max(1,o.ret-1),yt-0.1,0.09,{col:'#4b5056'});}
+function tkHull(B,HP,front,arm,ke){const oi={only:[M.INT]};B.poly(M.INT,HP);
+ // front plate: armour layers along the front edge
+ const [a,b]=front;const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy);const nx=dy/L,ny=-dx/L; // inward normal pointing +x-ish
+ let off=0;for(const l of arm){const t=l[1]/50;B.poly(l[0],[[a[0]+nx*off,a[1]+ny*off],[b[0]+nx*off,b[1]+ny*off],[b[0]+nx*(off+t),b[1]+ny*(off+t)],[a[0]+nx*(off+t),a[1]+ny*(off+t)]],Object.assign({ke:l[2]},oi));off+=t;}
+ return oi;}
+function tkAmmoRack(B,x,y,n,rows,len){for(let r=0;r<(rows||1);r++)for(let k=0;k<n;k++)shellRound(B,x+k*0.13,y+r*0.12,len||0.75,0.1,false);}
+function tkCrew(B,x,y,s,pose){seat(B,x,y,s);dummyFig(B,x,y,s,pose||'seat');}
+function tkGun(B,x0,y,len,th,mant,brake){B.rect(M.GUN,x0-len,y-th/2,len+0.6,th,{});B.line(M.INT,x0-len+0.05,y,x0+0.4,y,2);
+ if(mant)B.poly(M.CAST,mant,{ke:9});
+ if(brake==='dbl'){B.rect(M.GUN,x0-len-0.42,y-th*0.85,0.44,th*1.7,{col:'#3f444a'});B.rect(M.AIR,x0-len-0.32,y-th*0.55,0.08,th*1.1);B.rect(M.AIR,x0-len-0.18,y-th*0.55,0.08,th*1.1);}
+ else if(brake==='single'){B.rect(M.GUN,x0-len-0.3,y-th*0.8,0.32,th*1.6,{col:'#3f444a'});B.rect(M.AIR,x0-len-0.2,y-th*0.5,0.1,th);}
+ else B.rect(M.GUN,x0-len-0.08,y-th*0.55,0.1,th*1.1,{col:'#3f444a'});}
+function tkMg(B,x,y,len){B.line(M.GUN,x,y,x-len,y,3,{col:'#2f3236'});}
+
+// ---------- SHERMAN ----------
+SPECS.sherman={name:'Sherman M4',sub:'WW2 · cast hull nose · 75 mm',build(){const B=new Builder(9.0,3.05,2.6);
+ tkRun(B,{n:6,x0:0.2,x1:5.9,yt:0.95,wr:0.27,ret:3});
+ for(let k=0;k<3;k++)B.rect(M.STEEL,0.75+k*1.55,0.28,1.3,0.12,{col:'#4a4e45'});
+ const HP=[[0.15,0.62],[0.3,1.35],[0.75,1.85],[5.55,1.85],[5.85,1.55],[5.85,0.62]];B.poly(M.INT,HP);const oi={only:[M.INT]};
+ B.poly(M.CAST,[[0.15,0.62],[0.3,1.35],[0.75,1.85],[0.95,1.85],[0.5,1.33],[0.36,0.62]],{ke:7});
+ B.rect(M.RHA,0.72,1.8,4.85,0.05,{ke:4,only:[M.INT]});B.rect(M.RHA,0.35,0.6,5.5,0.04,oi);B.rect(M.RHA,5.78,0.62,0.07,0.95,oi);
+ B.poly(M.CAST,[[0.78,1.25],[0.98,1.25],[0.98,1.62],[0.8,1.62]],{ke:6});
+ tkCrew(B,1.3,0.8,0.72,'seat');B.rect(M.STEEL,2.0,0.66,0.55,0.5,{col:'#4a4f55'});for(let k=0;k<4;k++)shellRound(B,2.05+k*0.13,0.7,0.42,0.1,true);
+ tkAmmoRack(B,3.0,0.66,6,2,0.62);B.rect(M.FUEL,4.05,0.68,0.42,0.75);B.rect(M.ENGINE,4.6,0.66,1.1,0.9);for(let k=0;k<5;k++)B.rect(M.STEEL,4.65+k*0.2,1.74,0.1,0.06,{col:'#3c4045'});
+ B.curPart=1;B.poly(M.INT,[[1.85,1.85],[4.05,1.85],[4.25,2.05],[4.2,2.55],[3.8,2.72],[2.05,2.72],[1.75,2.5],[1.72,2.08]]);
+ B.path(M.CAST,[[1.72,2.08],[1.75,2.5],[2.05,2.72],[3.8,2.72],[4.2,2.55],[4.25,2.05],[4.05,1.85]],5,{ke:8},false);
+ B.poly(M.CAST,[[1.2,2.08],[1.72,2.02],[1.72,2.62],[1.25,2.58],[1.14,2.34]],{ke:8});
+ tkGun(B,-2.35,2.33,0,0.13,null,null);B.rect(M.GUN,-2.35,2.27,3.0,0.13);B.line(M.INT,-2.3,2.335,-0.2,2.335,2);
+ tkCrew(B,2.75,1.95,0.66);tkCrew(B,3.6,1.95,0.64);B.rect(M.STEEL,3.3,2.72,0.55,0.12);B.rect(M.GLASS,3.28,2.75,0.04,0.07);B.curPart=0;
+ coat(B,'#5d6238');return B;}};
+
+// ---------- T-34-85 ----------
+SPECS.t34={name:'T-34-85',sub:'WW2 · sloped armour · 85 mm',build(){const B=new Builder(9.6,2.75,3.1);
+ tkRun(B,{n:5,x0:0.15,x1:6.0,yt:0.95,wr:0.4});
+ const HP=[[0.05,0.62],[1.25,1.62],[5.55,1.62],[6.0,1.25],[5.95,0.62]];B.poly(M.INT,HP);const oi={only:[M.INT]};
+ B.layers(0.05,0.62,1.25,1.62,[[M.RHA,5],[M.LINER,1]],oi);B.slab(M.RHA,1.25,1.62,2.3,1.66,-0.04,oi);B.rect(M.RHA,1.2,1.6,4.4,0.03,oi);B.rect(M.RHA,0.3,0.6,5.6,0.04,oi);B.slab(M.RHA,5.55,1.62,6.0,1.25,0.05,oi);B.rect(M.RHA,5.9,0.62,0.06,0.66,oi);
+ tkCrew(B,1.45,0.78,0.7,'recline');tkAmmoRack(B,2.25,0.66,4,2,0.62);
+ B.rect(M.FUEL,3.2,0.66,0.45,0.6);B.rect(M.ENGINE,3.85,0.66,1.25,0.78);for(let k=0;k<6;k++)B.rect(M.STEEL,3.95+k*0.18,1.56,0.09,0.05,{col:'#3c4045'});
+ B.curPart=1;B.poly(M.INT,[[1.75,1.66],[3.9,1.66],[4.15,1.9],[4.05,2.42],[3.55,2.55],[1.95,2.55],[1.55,2.3],[1.5,1.92]]);
+ B.path(M.CAST,[[1.5,1.92],[1.55,2.3],[1.95,2.55],[3.55,2.55],[4.05,2.42],[4.15,1.9],[3.9,1.66]],5,{ke:8});
+ B.poly(M.CAST,[[1.05,2.0],[1.52,1.92],[1.55,2.42],[1.12,2.38]],{ke:8});
+ B.rect(M.GUN,-3.0,2.14,4.1,0.13);B.line(M.INT,-2.95,2.2,0.9,2.2,2);
+ tkCrew(B,2.5,1.74,0.64);tkCrew(B,3.35,1.74,0.62);B.circ(M.STEEL,3.0,2.55,0.2,{col:'#4f5540'});B.rect(M.STEEL,2.78,2.7,0.44,0.05);B.curPart=0;
+ coat(B,'#4f5a36');return B;}};
+
+// ---------- PANZER IV ----------
+SPECS.pz4={name:'Panzer IV',sub:'WW2 · boxy hull · 75 mm L/48',build(){const B=new Builder(9.8,3.0,3.2);
+ tkRun(B,{n:8,x0:0.2,x1:5.9,yt:0.92,wr:0.21,ret:4});
+ const HP=[[0.15,0.62],[0.2,1.45],[0.45,1.78],[5.6,1.78],[5.8,1.5],[5.8,0.62]];B.poly(M.INT,HP);const oi={only:[M.INT]};
+ B.rect(M.RHA,0.15,0.62,0.08,0.85,oi);B.slab(M.RHA,0.2,1.45,0.45,1.78,-0.05,oi);B.rect(M.RHA,0.4,1.74,5.2,0.04,oi);B.rect(M.RHA,0.3,0.6,5.5,0.04,oi);B.rect(M.RHA,5.74,0.62,0.06,0.9,oi);
+ B.rect(M.STEEL,0.0,1.3,0.16,0.3,{col:'#4a4d45'});
+ tkCrew(B,0.85,0.8,0.7);tkAmmoRack(B,1.55,0.66,5,3,0.66);B.rect(M.STEEL,2.35,0.66,0.04,0.42);
+ B.rect(M.FUEL,4.0,0.66,0.4,0.6);B.rect(M.ENGINE,4.55,0.66,1.1,0.85);
+ B.curPart=1;B.poly(M.INT,[[1.7,1.78],[4.35,1.78],[4.5,1.95],[4.5,2.55],[1.65,2.55],[1.55,1.95]]);
+ B.path(M.RHA,[[1.55,1.95],[1.65,2.55],[4.5,2.55],[4.5,1.95]],4,{ke:6});B.rect(M.RHA,4.42,1.8,0.08,0.75,{ke:5});
+ B.poly(M.CAST,[[1.25,1.98],[1.58,1.95],[1.58,2.52],[1.25,2.48]],{ke:6});
+ B.rect(M.GUN,-3.15,2.2,4.45,0.12);B.line(M.INT,-2.75,2.26,1.2,2.26,2);B.rect(M.GUN,-3.5,2.12,0.38,0.28,{col:'#3f444a'});B.rect(M.AIR,-3.4,2.18,0.07,0.16);B.rect(M.AIR,-3.26,2.18,0.07,0.16);
+ tkCrew(B,2.6,1.86,0.64);tkCrew(B,3.5,1.86,0.62);B.poly(M.RHA,[[3.95,2.55],[4.4,2.55],[4.38,2.8],[3.98,2.8]]);B.rect(M.GLASS,3.97,2.6,0.03,0.12);B.curPart=0;
+ // side skirt plates (Schürzen) hung on rails
+ for(let k=0;k<4;k++)B.path(M.SHEET,[[1.45+k*0.78,0.95],[1.45+k*0.78,1.8],[2.17+k*0.78,1.8],[2.17+k*0.78,0.95]],1.6,{col:'#5a5c42',ke:1.2});B.rect(M.STEEL,1.4,1.8,3.2,0.04,{col:'#3a3d36'});
+ coat(B,'#6d6844');return B;}};
+
+// ---------- CHURCHILL ----------
+SPECS.churchill={name:'Churchill Mk IV',sub:'WW2 · heavy armour · tracks wrap the hull',build(){const B=new Builder(10.2,3.15,2.6);
+ trackLoop(B,[[0.25,0.12],[6.4,0.12],[6.95,0.7],[6.75,1.55],[6.2,1.72],[0.75,1.72],[0.15,1.35],[0.05,0.6]]);
+ for(let k=0;k<11;k++)roadwheel(B,0.7+k*0.52,0.42,0.22,k%2?{}:{wcol:'#585d61'});roadwheel(B,0.55,1.25,0.3,{dcol:'#3d4145'});roadwheel(B,6.45,1.22,0.3);
+ const HP=[[0.62,0.72],[0.62,1.55],[0.95,1.62],[5.9,1.62],[6.05,0.72]];B.poly(M.INT,HP);const oi={only:[M.INT]};
+ B.rect(M.RHA,0.62,0.72,0.12,0.86,{ke:16,only:[M.INT]});B.rect(M.RHA,0.7,1.57,5.2,0.05,{ke:5,only:[M.INT]});B.rect(M.RHA,0.7,0.7,5.3,0.04,oi);B.rect(M.RHA,5.95,0.72,0.1,0.9,{ke:12,oi:1,only:[M.INT]});
+ tkCrew(B,1.25,0.9,0.68);tkAmmoRack(B,1.9,0.76,6,3,0.62);B.rect(M.FUEL,3.3,0.76,0.45,0.6);
+ B.rect(M.ENGINE,4.3,0.76,1.5,0.72);
+ B.curPart=1;B.poly(M.INT,[[1.9,1.62],[4.2,1.62],[4.3,2.45],[1.85,2.45]]);B.path(M.CAST,[[1.85,1.62],[1.85,2.45],[4.3,2.45],[4.3,1.62]],5,{ke:12});
+ B.poly(M.CAST,[[1.45,1.85],[1.88,1.8],[1.88,2.3],[1.45,2.26]],{ke:10});B.rect(M.GUN,-2.3,2.0,3.8,0.12);B.line(M.INT,-2.25,2.06,1.4,2.06,2);
+ tkCrew(B,2.6,1.7,0.62);tkCrew(B,3.5,1.7,0.6);B.rect(M.CAST,3.0,2.45,0.5,0.12);B.curPart=0;
+ coat(B,'#5a5a3c');return B;}};
+
+// ---------- ABRAMS ----------
+SPECS.abrams={name:'M1 Abrams',sub:'Modern · composite · bustle ammo · 120 mm',build(){const B=new Builder(11.6,3.0,3.4);
+ tkRun(B,{n:7,x0:0.2,x1:7.3,yt:1.0,wr:0.32,ret:2});
+ const HP=[[0.15,1.2],[1.55,0.55],[7.7,0.55],[7.95,0.85],[7.95,1.62],[2.6,1.66]];B.poly(M.INT,HP);const oi={only:[M.INT]};
+ B.layers(0.15,1.2,1.55,0.55,[[M.RHA,2],[M.COMP,7],[M.RHA,2],[M.COMP,6],[M.LINER,1]],oi);B.rect(M.RHA,0.5,0.54,7.2,0.05,oi);B.rect(M.RHA,7.88,0.6,0.07,1.0,oi);B.rect(M.RHA,2.6,1.61,5.3,0.05,oi);
+ for(let k=0;k<6;k++)B.rect(M.SHEET,0.35+k*1.15,1.0,1.1,0.62,{col:'#5b5a40',ke:1.5,only:[M.AIR]});
+ tkCrew(B,1.8,0.78,0.78,'recline');B.rect(M.STEEL,2.5,0.62,0.5,0.45,{col:'#4a4f55'});
+ B.rect(M.FUEL,4.6,0.62,0.6,0.85);B.rect(M.ENGINE,5.4,0.62,1.5,0.82);for(let k=0;k<8;k++)B.rect(M.STEEL,5.5+k*0.17,1.55,0.09,0.06,{col:'#3c4045'});B.rect(M.STEEL,7.05,0.66,0.7,0.5,{col:'#4a4f55'});
+ B.curPart=1;const TP=[[2.2,1.66],[7.55,1.66],[7.55,2.5],[6.9,2.62],[2.3,2.62],[1.55,2.2]];B.poly(M.INT,TP);
+ B.layers(1.55,2.2,2.3,2.62,[[M.HHS,2],[M.COMP,6],[M.RHA,2],[M.COMP,6],[M.LINER,1]],{only:[M.INT]});B.layers(1.55,2.2,2.2,1.66,[[M.HHS,2],[M.COMP,5],[M.RHA,2],[M.LINER,1]],{only:[M.INT]});
+ B.rect(M.RHA,2.2,2.57,5.35,0.05,{only:[M.INT]});B.rect(M.RHA,7.5,1.66,0.05,0.84,{only:[M.INT]});
+ B.rect(M.RHA,5.25,1.7,0.05,0.85,{ke:6});for(let r=0;r<3;r++)for(let k=0;k<8;k++)shellRound(B,5.4+k*0.25,1.72+r*0.27,0.22,0.1,true);
+ B.rect(M.GUN,1.5,2.1,1.6,0.26);B.rect(M.GUN,-3.35,2.17,4.9,0.14);B.line(M.INT,-3.3,2.24,1.4,2.24,2);B.rect(M.GUN,-1.2,2.12,0.7,0.24,{col:'#5a6066'});
+ tkCrew(B,3.6,1.78,0.76);tkCrew(B,4.55,1.82,0.74);B.rect(M.STEEL,3.0,2.62,0.5,0.14);B.rect(M.STEEL,4.4,2.62,0.5,0.36);B.rect(M.GLASS,4.38,2.76,0.05,0.14);B.line(M.GUN,5.6,2.72,4.9,2.76,3,{col:'#2f3236'});B.curPart=0;
+ coat(B,'#7a7050');return B;}};
+
+// ---------- LEOPARD 2 ----------
+SPECS.leopard2={name:'Leopard 2',sub:'Modern · arrowhead turret · hull ammo · 120 mm',build(){const B=new Builder(11.4,3.05,3.3);
+ tkRun(B,{n:7,x0:0.2,x1:7.1,yt:1.0,wr:0.33,ret:4});
+ const HP=[[0.15,1.05],[0.75,0.55],[7.5,0.55],[7.75,0.85],[7.75,1.64],[1.9,1.68],[0.3,1.3]];B.poly(M.INT,HP);const oi={only:[M.INT]};
+ B.layers(0.15,1.05,0.75,0.55,[[M.RHA,3],[M.COMP,6],[M.RHA,2],[M.LINER,1]],oi);B.layers(0.15,1.05,0.3,1.3,[[M.RHA,2],[M.COMP,4],[M.RHA,2]],oi);
+ B.rect(M.RHA,0.5,0.54,7.0,0.05,oi);B.rect(M.RHA,7.68,0.6,0.07,1.0,oi);B.rect(M.RHA,1.9,1.63,5.85,0.05,oi);
+ for(let k=0;k<6;k++)B.rect(M.SHEET,0.4+k*1.1,0.98,1.05,0.64,{col:'#565a40',ke:1.5,only:[M.AIR]});
+ tkCrew(B,1.35,0.78,0.76,'recline');tkAmmoRack(B,2.2,0.62,3,4,0.8);
+ B.rect(M.FUEL,4.5,0.62,0.6,0.85);B.rect(M.ENGINE,5.3,0.62,1.6,0.85);for(let k=0;k<8;k++)B.rect(M.STEEL,5.4+k*0.18,1.56,0.1,0.06,{col:'#3c4045'});
+ B.curPart=1;B.poly(M.INT,[[2.35,1.68],[6.9,1.68],[6.9,2.55],[2.6,2.6],[1.45,2.25],[1.5,2.05]]);
+ B.layers(1.45,2.25,2.6,2.6,[[M.HHS,3],[M.COMP,5],[M.RHA,2],[M.COMP,4],[M.LINER,1]],{only:[M.INT]});B.rect(M.HHS,1.42,2.0,0.1,0.28,{ke:10,only:[M.INT]});
+ B.rect(M.RHA,2.4,2.55,4.5,0.05,{only:[M.INT]});B.rect(M.RHA,6.85,1.68,0.05,0.87,{only:[M.INT]});
+ for(let r=0;r<2;r++)for(let k=0;k<5;k++)shellRound(B,5.55+k*0.25,1.74+r*0.3,0.26,0.1,true);
+ B.rect(M.GUN,1.4,2.05,1.3,0.26);B.rect(M.GUN,-3.25,2.12,4.7,0.14);B.line(M.INT,-3.2,2.19,1.3,2.19,2);B.rect(M.GUN,-1.1,2.07,0.8,0.24,{col:'#5a6066'});
+ tkCrew(B,3.5,1.78,0.76);tkCrew(B,4.45,1.82,0.74);B.rect(M.STEEL,2.9,2.6,0.45,0.14);B.rect(M.STEEL,4.3,2.6,0.45,0.3);B.rect(M.GLASS,4.28,2.7,0.05,0.12);
+ for(let k=0;k<4;k++)B.circ(M.GUN,6.2+k*0.15,2.62,0.05,{col:'#2b2e33'});B.curPart=0;
+ coat(B,'#565d3c');return B;}};
+
+// ---------- T-90 ----------
+SPECS.t90={name:'T-90',sub:'Modern · low dome turret · Kontakt-5 ERA · 125 mm',build(){const B=new Builder(10.8,2.8,3.4);
+ tkRun(B,{n:6,x0:0.2,x1:6.7,yt:0.92,wr:0.35,ret:3});
+ const HP=[[0.2,1.1],[0.9,0.52],[7.0,0.52],[7.15,0.8],[7.15,1.42],[2.0,1.46]];B.poly(M.INT,HP);const oi={only:[M.INT]};
+ B.layers(0.2,1.1,0.9,0.52,[[M.RHA,2],[M.COMP,6],[M.RHA,3],[M.LINER,1]],oi);B.rect(M.RHA,0.85,0.5,6.2,0.05,oi);B.rect(M.RHA,7.08,0.55,0.07,0.88,oi);
+ for(let k=0;k<5;k++){const a=0.05+k*0.19,b=a+0.16;B.slab(M.ERA,lerp(0.18,2.0,a),lerp(1.1,1.46,a)-0.0,lerp(0.18,2.0,b),lerp(1.1,1.46,b),-0.1);}
+ for(let k=0;k<8;k++)shellRound(B,2.3+k*0.29,0.58,0.27,0.12,false);B.rect(M.STEEL,2.25,0.56,2.4,0.02);B.rect(M.STEEL,2.25,0.72,2.4,0.02);
+ tkCrew(B,1.55,0.76,0.72,'recline');B.rect(M.FUEL,4.9,0.58,0.55,0.5);B.rect(M.ENGINE,5.6,0.58,1.35,0.7);
+ B.curPart=1;ell(B,M.INT,3.7,1.46,1.7,0.78,{},0,Math.PI);ell(B,M.CAST,3.7,1.46,1.7,0.78,{only:[M.INT],ke:12},0,Math.PI);ell(B,M.INT,3.7,1.46,1.5,0.62,{},0,Math.PI);ell(B,M.COMP,3.7,1.46,1.58,0.7,{only:[M.CAST]},Math.PI*0.55,Math.PI);
+ for(let k=0;k<6;k++){const a=Math.PI*(0.58+k*0.07),x=3.7+Math.cos(a)*1.8,y=1.46+Math.sin(a)*0.86;B.poly(M.ERA,[[x-0.14,y-0.06],[x+0.12,y-0.1],[x+0.14,y+0.08],[x-0.12,y+0.12]]);}
+ B.rect(M.GUN,1.9,1.78,1.0,0.3);B.rect(M.GUN,-3.3,1.86,5.3,0.14);B.line(M.INT,-3.25,1.93,1.9,1.93,2);B.rect(M.GUN,-1.0,1.82,0.8,0.22,{col:'#4d5157'});
+ tkCrew(B,3.25,1.52,0.64);tkCrew(B,4.3,1.52,0.64);B.rect(M.STEEL,4.55,2.2,0.45,0.14);B.line(M.GUN,4.3,2.3,5.1,2.32,3);
+ // Shtora dazzlers either side of the gun
+ B.rect(M.STEEL,2.0,1.95,0.3,0.3,{col:'#6a5a48'});B.rect(M.GLASS,1.98,2.0,0.04,0.2,{col:'#8a3a2a'});B.curPart=0;
+ coat(B,'#4f5a36');return B;}};
+
+// ---------- CHALLENGER 2 ----------
+SPECS.challenger2={name:'Challenger 2',sub:'Modern · Dorchester armour · rifled 120 mm',build(){const B=new Builder(11.6,3.1,3.3);
+ tkRun(B,{n:6,x0:0.2,x1:7.3,yt:1.0,wr:0.36,ret:3});
+ const HP=[[0.2,1.2],[1.2,0.55],[7.7,0.55],[7.95,0.85],[7.95,1.66],[2.2,1.7]];B.poly(M.INT,HP);const oi={only:[M.INT]};
+ B.layers(0.2,1.2,1.2,0.55,[[M.RHA,2],[M.COMP,8],[M.RHA,2],[M.COMP,6],[M.LINER,1]],oi);B.rect(M.RHA,0.6,0.54,7.1,0.05,oi);B.rect(M.RHA,7.88,0.6,0.07,1.05,oi);
+ for(let k=0;k<5;k++)B.poly(M.SHEET,[[0.3+k*1.0,0.75],[1.25+k*1.0,0.75],[1.3+k*1.0,1.62],[0.35+k*1.0,1.66]],{col:'#5d5a3e',ke:1.5,only:[M.AIR]});
+ tkCrew(B,1.6,0.78,0.76,'recline');tkAmmoRack(B,2.6,0.62,5,2,0.7);B.rect(M.FUEL,4.3,0.62,0.6,0.85);B.rect(M.ENGINE,5.2,0.62,1.7,0.88);
+ B.curPart=1;B.poly(M.INT,[[2.0,1.7],[7.0,1.7],[7.3,1.9],[7.2,2.6],[2.4,2.66],[1.6,2.3],[1.55,1.95]]);
+ B.layers(1.55,1.95,1.6,2.3,[[M.HHS,2],[M.COMP,6],[M.RHA,2],[M.LINER,1]],{only:[M.INT]});B.layers(1.6,2.3,2.4,2.66,[[M.HHS,2],[M.COMP,6],[M.RHA,2],[M.LINER,1]],{only:[M.INT]});
+ B.rect(M.RHA,2.2,2.61,5.0,0.05,{only:[M.INT]});B.rect(M.RHA,7.15,1.9,0.06,0.7,{only:[M.INT]});
+ for(let r=0;r<2;r++)for(let k=0;k<5;k++)shellRound(B,5.6+k*0.26,1.76+r*0.3,0.26,0.1,true);
+ B.poly(M.CAST,[[1.35,1.98],[1.6,1.95],[1.6,2.45],[1.35,2.42]],{ke:9});B.rect(M.GUN,-3.1,2.14,4.5,0.14);B.line(M.INT,-3.05,2.21,1.3,2.21,2);B.rect(M.GUN,-1.6,2.1,0.6,0.22,{col:'#5a6066'});B.rect(M.GUN,-3.2,2.1,0.12,0.22,{col:'#3f444a'});
+ tkCrew(B,3.5,1.8,0.76);tkCrew(B,4.5,1.84,0.74);B.rect(M.STEEL,3.0,2.66,0.5,0.12);B.poly(M.STEEL,[[4.4,2.66],[4.9,2.66],[4.85,2.98],[4.45,2.98]]);B.rect(M.GLASS,4.42,2.76,0.05,0.12);
+ for(let k=0;k<5;k++)B.circ(M.GUN,6.3+k*0.13,2.66,0.045,{col:'#2b2e33'});B.curPart=0;
+ coat(B,'#6a6646');return B;}};
+
+const NEWTANKS=['sherman','t34','pz4','churchill','abrams','leopard2','t90','challenger2'];
+for(const s0 of SPAWN){if(s0[0]==='veh'){const i=s0[2].indexOf('spg');const at=i>=0?i+1:s0[2].length;for(const k of NEWTANKS.slice().reverse())if(!s0[2].includes(k))s0[2].splice(at,0,k);}}
+
+// ================= v14c: Revenant RX-9 redesign — pearl-white ceramic armour, brushed titanium frame, bronze trim, amber core =================
+SPECS.revenant.build=function(){const B=new Builder(3.7,5.6,0.55);
+ const PW='#d9d4c8',PW2='#bdb7a9',PW3='#efebe2',TI='#8f959b',TIF='#5f656b',BR='#a67c45',BRD='#75562e',DK='#23252a',AMB='#c9822f';
+ const LF=M.LIQF,LM=M.LIQM;
+ const limb=(a,b,wa,wb,col,o)=>taper13(B,LF,a,b,wa,wb,Object.assign({col},o||{}));
+ const joint=(c,r,o)=>{B.circ(LF,c[0],c[1],r,Object.assign({col:DK},o||{}));B.ring(LF,c[0],c[1],r*0.45,r*0.7,Object.assign({col:BR},o||{}));B.circ(LF,c[0],c[1],r*0.25,Object.assign({col:'#3a3d42'},o||{}));};
+ const piston=(a,b,o)=>{const m=[lerp(a[0],b[0],0.55),lerp(a[1],b[1],0.55)];B.line(LF,a[0],a[1],m[0],m[1],3.2,Object.assign({col:TIF},o||{}));B.line(LF,m[0],m[1],b[0],b[1],1.8,Object.assign({col:'#c9cdd1'},o||{}));};
+ // ---- far side ----
+ limb([1.95,2.45],[1.55,1.6],0.27,0.2,TIF);limb([1.55,1.6],[1.95,0.6],0.2,0.14,TIF);B.poly(LM,[[1.95,0.62],[2.1,0.5],[1.75,0.0],[1.25,0.0],[1.35,0.14],[1.8,0.2]],{col:'#3a3d42'});
+ limb([2.05,4.0],[2.35,3.15],0.22,0.17,TIF);limb([2.35,3.15],[2.0,2.35],0.17,0.13,TIF);
+ segPlate(B,171,[1.95,2.45],[1.55,1.6],0.12,0.1,'#8f8a7e',LM);segPlate(B,170,[1.55,1.6],[1.95,0.6],0.1,0.08,'#8f8a7e',LM);
+ // ---- back: slim reactor spine with fins ----
+ B.poly(LM,[[2.02,2.8],[2.28,2.9],[2.32,4.15],[2.06,4.25]],{col:TI,part:0});for(let k=0;k<4;k++)B.poly(LM,[[2.26,2.95+k*0.3],[2.5,3.02+k*0.3],[2.28,3.16+k*0.3]],{col:k%2?PW2:BR,part:0});
+ for(let k=0;k<5;k++)B.rect(LM,2.2,3.0+k*0.22,0.22,0.05,{col:DK,part:0,only:[LM]});
+ // ---- pelvis + waist ----
+ B.poly(LM,[[1.1,2.22],[2.2,2.22],[2.32,2.66],[1.0,2.66]],{col:PW2,part:151});B.poly(LM,[[1.3,2.28],[1.95,2.28],[1.9,2.6],[1.35,2.6]],{col:TI,part:151,only:[LM]});B.line(LM,1.05,2.26,2.26,2.26,2,{col:BR,part:151,only:[LM]});
+ limb([1.62,2.55],[1.66,3.0],0.4,0.46,TI);for(let k=0;k<4;k++)B.line(LF,1.44,2.64+k*0.09,1.88,2.64+k*0.09,1.5,{col:'#4d5258',only:[LF]});
+ // ---- chest: pearl cuirass, layered pectorals ----
+ B.poly(LM,[[1.34,2.92],[1.9,2.92],[2.02,3.3],[2.08,3.9],[2.02,4.24],[1.76,4.36],[1.02,4.32],[0.82,4.1],[0.84,3.68],[1.12,3.24]],{col:PW,part:150});
+ B.poly(LM,[[0.84,3.98],[1.5,3.9],[1.52,4.26],[1.0,4.28],[0.84,4.14]],{col:PW3,part:150,only:[LM]});B.poly(LM,[[1.56,3.9],[2.04,3.98],[2.02,4.18],[1.98,4.28],[1.6,4.26]],{col:PW3,part:150,only:[LM]});
+ B.path(LM,[[0.86,3.66],[1.5,3.56],[2.2,3.68]],1.6,{col:'#9a948a',part:150,only:[LM]});B.poly(LM,[[1.3,2.96],[1.96,2.96],[2.04,3.2],[1.22,3.2]],{col:PW2,part:150,only:[LM]});
+ B.path(LM,[[1.52,3.66],[1.54,4.3]],1.4,{col:'#8d887c',part:150,only:[LM]});
+ B.path(LM,[[1.02,4.3],[1.76,4.36],[2.06,4.1]],2.0,{col:BR,part:150,only:[LM]});
+ B.poly(LM,[[1.2,2.94],[2.02,2.94],[2.1,3.12],[1.14,3.12]],{col:PW2,part:150,only:[LM]});
+ const cx=1.2,cy=3.42;
+ // clamshell: bronze-rimmed pearl petals
+ B.circ(M.AEGIS,cx,cy,0.36,{col:'#cfc7b6',part:158});B.poly(M.AEGIS,[[cx-0.4,cy],[cx+0.4,cy],[cx+0.4,cy-0.4],[cx-0.4,cy-0.4]],{col:'#c2baa8',part:159,only:[M.AEGIS]});
+ B.ring(M.AEGIS,cx,cy,0.31,0.36,{col:BR,part:158,only:[M.AEGIS]});B.ring(M.AEGIS,cx,cy,0.31,0.36,{col:BRD,part:159,only:[M.AEGIS]});
+ B.line(M.AEGIS,cx-0.36,cy,cx+0.36,cy,1.6,{col:'#3a342c',part:158,only:[M.AEGIS]});
+ for(const a of [0.9,2.2,4.0,5.3]){B.line(M.AEGIS,cx+Math.cos(a)*0.08,cy+Math.sin(a)*0.08,cx+Math.cos(a)*0.3,cy+Math.sin(a)*0.3,1.2,{col:'#9a9284',part:a<3.14?158:159,only:[M.AEGIS]});}
+ B.circ(M.NCORE,cx,cy,0.22,{col:'#6e5232',part:240});
+ for(let k=0;k<6;k++){const a=k*Math.PI/3+0.3,b=a+Math.PI/3;B.poly(M.NCORE,[[cx,cy],[cx+Math.cos(a)*0.22,cy+Math.sin(a)*0.22],[cx+Math.cos(b)*0.22,cy+Math.sin(b)*0.22]],{col:k%2?'#8a6638':'#75562e',part:240});}
+ B.circ(M.NCORE,cx,cy,0.06,{col:AMB,part:240});
+ for(const a of [0.6,1.6,2.6,3.6,4.6,5.6]){B.circ(M.AEGIS,cx+Math.cos(a)*0.335,cy+Math.sin(a)*0.335,0.022,{col:'#e0c08a',part:a<3.14?158:159,only:[M.AEGIS]});}
+ // ---- neck + sleek helm with crest ----
+ limb([1.55,4.2],[1.52,4.55],0.26,0.22,TI);B.poly(LM,[[1.22,4.26],[1.86,4.3],[1.84,4.52],[1.24,4.48]],{col:PW2,part:150});B.line(LM,1.14,4.3,1.9,4.33,1.4,{col:BR,part:150,only:[LM]});
+ B.poly(LM,[[1.2,4.44],[1.55,4.38],[1.9,4.46],[1.96,4.8],[1.92,5.16],[1.7,5.32],[1.3,5.32],[1.1,5.14],[1.04,4.8]],{col:PW,part:152});
+ B.poly(LM,[[1.62,5.3],[1.94,5.26],[2.42,5.12],[2.2,5.0],[1.9,5.06]],{col:PW2,part:152});B.line(LM,1.56,5.28,2.2,5.06,1.4,{col:BR,part:152,only:[LM]});
+ B.poly(LM,[[1.02,4.62],[1.5,4.56],[1.52,5.06],[1.08,5.04],[0.98,4.84]],{col:PW3,part:152,only:[LM]});
+ B.poly(M.GLASS,[[0.98,4.86],[1.46,4.82],[1.46,4.92],[1.0,4.95]],{col:'#1a1a1c'});B.line(M.ELEC,1.02,4.9,1.36,4.87,1.8,{col:'#c4762c'});
+ B.path(LM,[[1.14,5.2],[1.44,5.36],[1.84,5.26]],1.4,{col:'#8d887c',part:152,only:[LM]});
+ // ---- near leg (digitigrade) with pearl armour ----
+ limb([1.5,2.45],[1.12,1.58],0.34,0.24,TI);limb([1.12,1.58],[1.48,0.58],0.23,0.16,TI);
+ piston([1.66,2.2],[1.34,1.72]);piston([1.02,1.45],[1.3,0.72]);
+ segPlate(B,153,[1.5,2.45],[1.12,1.58],0.18,0.12,PW,LM,PW3);segPlate(B,154,[1.12,1.58],[1.48,0.58],0.15,0.09,PW,LM,PW3);
+ segPlate(B,153,[1.5,2.45],[1.12,1.58],0.06,0.2,BR,LM);
+ joint([1.12,1.58],0.14);joint([1.5,2.45],0.13);joint([1.48,0.58],0.1);
+ B.poly(LM,[[1.5,0.62],[1.62,0.48],[1.3,0.0],[0.62,0.0],[0.72,0.16],[1.25,0.22]],{col:PW2,part:155});B.poly(LM,[[0.62,0.0],[0.95,0.0],[0.9,0.1],[0.7,0.12]],{col:TI,part:155,only:[LM]});B.line(LM,0.66,0.06,1.32,0.06,1.6,{col:BR,part:155,only:[LM]});
+ // ---- near arm: layered pauldron, forearm blade ----
+ B.poly(LM,[[0.72,4.2],[1.0,4.54],[1.56,4.56],[1.84,4.28],[1.74,3.8],[1.2,3.66],[0.76,3.86]],{col:PW,part:156});B.poly(LM,[[0.86,4.18],[1.08,4.42],[1.5,4.44],[1.7,4.24],[1.62,3.9],[1.2,3.8],[0.88,3.94]],{col:PW3,part:156,only:[LM]});
+ B.poly(LM,[[1.8,4.3],[2.02,4.62],[1.84,4.24]],{col:BR,part:156});
+ B.path(LM,[[0.8,4.24],[1.25,4.44],[1.6,4.2]],1.8,{col:BR,part:156,only:[LM]});
+ limb([1.25,4.02],[0.72,3.92],0.2,0.16,TI);joint([0.72,3.92],0.11);
+ limb([0.72,3.92],[0.22,3.78],0.16,0.13,TI,{part:230});segPlate(B,231,[0.72,3.92],[0.22,3.78],0.1,0.08,PW,LM,BR);
+ B.poly(LF,[[0.26,3.86],[0.2,3.7],[-0.45,3.62],[0.1,3.84]],{col:'#d6dadd',part:230});B.line(LF,0.15,3.78,-0.4,3.66,1.2,{col:'#f0ece2',part:230,only:[LF]});
+ MECHGRP.revenant=[[150,'plate',0.7],[151,'plate',0.7],[152,'plate',0.72],[153,'plate',0.72],[154,'plate',0.72],[155,'plate',0.66],[156,'plate',0.72],[231,'plate',0.7],[158,'plate',0.75],[159,'plate',0.75],[170,'plate',0.72],[171,'plate',0.72],[230,'limb',0.55]];
+ return B;};
+
+// ================= v14d: six new original heroes, each with its own power and hit reaction =================
+_defM11('MIRROR',{solid:1,ke:40,c:'#b9bec4',n:2,metal:1,name:'Mirror-steel shield'});
+_defM11('WARD',{solid:1,ke:2.2,c:'#b08a4a',n:2,name:'Arcane ward'});
+RICO[M.MIRROR]=3;
+const HERO14={quickstep:1,stormcaller:1,mirrorguard:1,wardweaver:1,skywarden:1,wildhide:1,revenant:0};
+function hInterior14(B,ids){const set=new Set(ids);for(let i=0;i<B.mat.length;i++){const m=B.mat[i];if(!set.has(B.part[i]))continue;if(m===M.DUMMY||m===M.DFOAM||m===M.DFRAME||m===M.DUMMYB){const x=i%B.w;let inner=true;for(const j of [i-1,i+1,i-B.w,i+B.w]){if(j<0||j>=B.mat.length||!B.mat[j]){inner=false;break;}}if(m===M.DUMMYB)setC13(B,i,'#2a2320');}}}
+function paintHero14(B,colOf){const D=B.dum[0];const ids=D.ids;const bb=partBB13(B,ids);const far=new Set([ids[7],ids[8],ids[9],ids[10]]);
+ for(let i=0;i<B.mat.length;i++){const p=B.part[i];const k=ids.indexOf(p);if(k<0)continue;const m=B.mat[i];if(!(MATS[m]&&MATS[m].dummy))continue;const x=i%B.w,y=(i/B.w)|0,b=bb[p];
+  const fy=(y-b[1])/Math.max(1,b[3]-b[1]),fx=(x-b[0])/Math.max(1,b[2]-b[0]);
+  if(m===M.DUMMYB){setC13(B,i,'#241f1c');continue;}
+  const c=colOf(k,fx,fy,x,y);if(c)setC13(B,i,c,far.has(p)?0.72:1);}
+ return {ids,bb};}
+function cape14(B,pts,col){B.poly(M.FABRIC,pts,{col,only:[M.AIR]});}
+
+// ---------- QUICKSTEP: speedster — blinks out of the way of incoming fire ----------
+SPECS.quickstep={name:'Quickstep',sub:'Speedster · blinks away from incoming fire',build(){const B=soloDummy(1.2,2.3,0.6,1.2,'stand');
+ const S='#b8641f',S2='#8f4a16',W='#e6dcc4',K='#2c2a2e',SK='#c99a78';
+ const {ids,bb}=paintHero14(B,(k,fx,fy)=>{
+  if(k===2)return fy<0.42?S:(fy<0.56&&fx<0.62?K:SK);
+  if(k===0)return (Math.abs(fy-fx*0.9-0.05)<0.1)?W:fx>0.8?S2:S;
+  if(k===1)return fy<0.35?W:S2;
+  if(k===3||k===7)return S;
+  if(k===4||k===8)return fy>0.62?W:S;
+  if(k===5||k===9)return S;
+  if(k===6||k===10)return W;return S;});
+ // swept-back head fins and lightning sash
+ const hb=bb[ids[2]];if(hb){const x=hb[2]/50+B.ox,y=(B.h-hb[1])/50;B.poly(M.HERO,[[x-0.1,y-0.02],[x+0.28,y+0.08],[x+0.1,y-0.06],[x+0.34,y-0.02],[x-0.05,y-0.16]],{col:'#b8641f',only:[M.AIR]});}
+ const tb=bb[ids[0]];if(tb){const x=tb[2]/50+B.ox,y=(B.h-(tb[1]+tb[3])/2)/50;B.poly(M.FABRIC,[[x,y+0.05],[x+0.45,y-0.05],[x+0.7,y-0.3],[x+0.5,y-0.12],[x+0.62,y-0.34],[x,y-0.04]],{col:'#c9a24a',only:[M.AIR]});}
+ return B;}};
+
+// ---------- STORMCALLER: thunder hero with a hammer — calls lightning down on its attackers ----------
+SPECS.stormcaller={name:'Stormcaller',sub:'Thunder hero · hammer · calls lightning on attackers',build(){const B=new Builder(1.9,2.75,0.7);dummyFig(B,0.1,1.12,1.2,'stand');B.solo=1;
+ const A='#59616c',A2='#3f464f',SV='#9aa2aa',RD='#6e2420',SK='#c49a7c',HR='#b9a26a';
+ const {ids,bb}=paintHero14(B,(k,fx,fy)=>{
+  if(k===2)return fy<0.3?A2:(fx>0.62&&fy<0.75?A:SK);
+  if(k===0)return fy<0.18?SV:(Math.abs(fx-0.5)<0.08||Math.abs(fy-0.45)<0.05?SV:A);
+  if(k===1)return fy<0.4?'#5a4630':A2;
+  if(k===3||k===7)return A;
+  if(k===4||k===8)return fy>0.55?'#3a2e24':A;
+  if(k===5||k===9)return fy<0.4?SV:A;
+  return '#4a3a2a';});
+ // winged helm
+ const hb=bb[ids[2]];if(hb){const x=(hb[0]+hb[2])/2/50+B.ox,y=(B.h-hb[1])/50;B.poly(M.STEEL,[[x-0.02,y-0.1],[x+0.2,y+0.2],[x+0.12,y-0.02]],{col:'#c9ced3',only:[M.AIR]});B.poly(M.STEEL,[[x-0.1,y-0.1],[x-0.3,y+0.18],[x-0.2,y-0.04]],{col:'#aeb4ba',only:[M.AIR]});}
+ // cape
+ const pb=bb[ids[1]];if(pb){const x=pb[2]/50+B.ox,y=(B.h-pb[1])/50+0.55;cape14(B,[[x-0.05,y],[x+0.12,y-0.05],[x+0.5,0.12],[x+0.2,0.02]],RD);}
+ // hammer held out front: haft + block head with engraved bands
+ B.line(M.WOOD,-0.44,0.95,-0.5,1.9,4,{col:'#5a3f28'});B.line(M.STEEL,-0.44,0.95,-0.45,1.12,5,{col:'#3a2e24'});
+ B.line(M.WOOD,-0.5,1.9,-0.5,2.02,5,{col:'#5a3f28'});B.poly(M.STEEL,[[-0.8,1.86],[-0.2,1.86],[-0.2,2.32],[-0.8,2.32]],{col:'#6d747c'});B.rect(M.STEEL,-0.8,1.86,0.6,0.05,{col:'#a3aab0',only:[M.STEEL]});B.rect(M.STEEL,-0.8,2.27,0.6,0.05,{col:'#a3aab0',only:[M.STEEL]});B.rect(M.STEEL,-0.76,1.9,0.04,0.38,{col:'#4d535a',only:[M.STEEL]});B.rect(M.STEEL,-0.24,1.9,0.04,0.38,{col:'#4d535a',only:[M.STEEL]});
+ B.rect(M.STEEL,-0.53,1.88,0.06,0.42,{col:'#b08a4a',only:[M.STEEL]});B.poly(M.STEEL,[[-0.44,1.98],[-0.36,2.12],[-0.43,2.1],[-0.38,2.22],[-0.48,2.08],[-0.42,2.1]],{col:'#d8c28a',only:[M.STEEL]});
+ return B;}};
+
+// ---------- MIRRORGUARD: mirror shield reflects rounds back the way they came ----------
+SPECS.mirrorguard={name:'Mirrorguard',sub:'Mirror shield · reflects rounds back at the shooter',build(){const B=soloDummy(1.6,2.3,0.95,1.2,'stand');
+ const G='#2f5a3a',G2='#23452c',GD='#b08a4a',SV='#a8aeb4',SK='#c49a7c';
+ paintHero14(B,(k,fx,fy)=>{
+  if(k===2)return fy<0.5?SV:(fx<0.62?SK:SV);
+  if(k===0)return fy<0.2?GD:((fx*7|0)%3===0?G2:G);
+  if(k===1)return fy<0.35?GD:G2;
+  if(k===3||k===7)return G;
+  if(k===4||k===8)return fy>0.6?'#3a2e24':SV;
+  if(k===5||k===9)return fy<0.35?SV:G;
+  return GD;});
+ // kite-shaped mirror shield in front
+ const sx=-0.5;B.poly(M.MIRROR,[[sx-0.1,0.62],[sx+0.12,0.5],[sx+0.24,1.2],[sx+0.2,1.78],[sx-0.02,1.92],[sx-0.24,1.78],[sx-0.28,1.2]],{col:'#aeb4ba'});
+ B.path(M.MIRROR,[[sx-0.1,0.62],[sx+0.12,0.5],[sx+0.24,1.2],[sx+0.2,1.78],[sx-0.02,1.92],[sx-0.24,1.78],[sx-0.28,1.2]],2.2,{col:GD},true);
+ B.line(M.MIRROR,sx-0.02,0.62,sx-0.02,1.88,2,{col:'#d8dde1',only:[M.MIRROR]});B.poly(M.MIRROR,[[sx-0.14,1.2],[sx-0.02,1.42],[sx+0.1,1.2],[sx-0.02,0.98]],{col:'#2f5a3a',only:[M.MIRROR]});
+ return B;}};
+
+// ---------- WARDWEAVER: mage — arcane ward absorbs hits until it breaks, then re-weaves ----------
+SPECS.wardweaver={name:'Wardweaver',sub:'Mage · arcane ward absorbs hits, then re-weaves',build(){const B=new Builder(2.3,2.7,1.15);dummyFig(B,0,1.1,1.18,'stand');B.solo=1;
+ const P='#4a2f63',P2='#37234a',GD='#b08a4a',SK='#c49a7c';
+ const {ids,bb}=paintHero14(B,(k,fx,fy)=>{
+  if(k===2)return fy<0.2?P2:SK;
+  if(k===1)return P;
+  return (fy*6|0)%3===0?P2:P;});
+ // hood and robe hem
+ const hb=bb[ids[2]];if(hb){const x0=hb[0],x1=hb[2];for(let i=0;i<B.mat.length;i++){if(B.part[i]!==ids[2])continue;const x=i%B.w,y=(i/B.w)|0;const fx=(x-x0)/Math.max(1,x1-x0),fy=(y-hb[1])/Math.max(1,hb[3]-hb[1]);if(fy<0.36||fx>0.66)setC13(B,i,fx>0.8?P2:P);}}
+ // staff with a rune orb
+ B.line(M.WOOD,-0.5,0.0,-0.56,2.2,3.4,{col:'#4a3524'});B.circ(M.STEEL,-0.57,2.3,0.1,{col:GD});B.circ(M.GLASS,-0.57,2.3,0.065,{col:'#c98a3a'});
+ // arcane ward: oval shell of ward cells in front of and around the mage
+ const cx=0.0,cy=1.2;for(let a=0;a<Math.PI*2;a+=0.012){const rx=0.78,ry=1.2;for(const t of [0,0.02,0.04]){const x=cx+Math.cos(a)*(rx+t),y=cy+Math.sin(a)*(ry+t);B.circ(M.WARD,x,y,0.012,{col:(Math.floor(a*6)%2)?'#b08a4a':'#c9a261',only:[M.AIR]});}}
+ return B;}};
+
+// ---------- SKYWARDEN: armoured flyer — hovers, jet boots, flies back up after being knocked down ----------
+SPECS.skywarden={name:'Skywarden',sub:'Armoured flyer · hovers on jet boots · recovers after knockdown',build(){const B=soloDummy(1.3,2.3,0.65,1.2,'stand');
+ const N='#2c3346',N2='#202637',GD='#c2a052',SK='#c49a7c';
+ const {ids,bb}=paintHero14(B,(k,fx,fy)=>{
+  if(k===2)return fy<0.62?GD:(fx<0.6?K_(fy):GD);
+  if(k===0)return fy<0.15?GD:(Math.abs(fx-0.5)<0.07?GD:N);
+  if(k===1)return fy<0.4?GD:N2;
+  if(k===3||k===7)return N;
+  if(k===4||k===8)return fy>0.5?GD:N;
+  if(k===5||k===9)return fy<0.3?GD:N;
+  return GD;});
+ function K_(fy){return '#1a1c22';}
+ // swept wing fins on the back
+ const tb=bb[ids[0]];if(tb){const x=tb[2]/50+B.ox,y=(B.h-tb[1])/50;B.poly(M.STEEL,[[x-0.1,y-0.1],[x+0.55,y+0.35],[x+0.42,y+0.05],[x+0.7,y+0.12],[x+0.05,y-0.4]],{col:'#8e949b',only:[M.AIR]});B.line(M.STEEL,x,y-0.2,x+0.5,y+0.15,2,{col:GD,only:[M.STEEL]});}
+ return B;}};
+
+// ---------- WILDHIDE: brute — regenerates wounds and becomes enraged as it is hurt ----------
+SPECS.wildhide={name:'Wildhide',sub:'Brute · regenerates · gets enraged as it takes damage',build(){const B=soloDummy(1.4,2.45,0.7,1.32,'stand');
+ const SK='#6f7f45',SK2='#566336',PT='#3b3340',HR='#2a241e';
+ paintHero14(B,(k,fx,fy)=>{
+  if(k===2)return fy<0.34?HR:(fx>0.62&&fy<0.5?HR:SK);
+  if(k===1)return (fy*5|0)%2?PT:'#332c38';
+  if(k===4||k===8)return fy>0.7?'#3a3228':SK;
+  return fx>0.8?SK2:SK;});
+ return B;}};
+
+for(const s0 of SPAWN){if(s0[0]==='hero'){for(const k of ['quickstep','stormcaller','mirrorguard','wardweaver','skywarden','wildhide'])if(!s0[2].includes(k))s0[2].push(k);}}
+
+// ================= v14e: hero mechanics =================
+const HFX=[]; // transient visual effects {kind,x,y,...,t,life}
+function hCount14(T,f){let n=0;for(let i=0;i<T.mat.length;i++)if(f(T,i))n++;return n;}
+function heroInit14(T){if(!HERO14[T.key]||T.h14)return;T.h14=1;T.hDmg0=hCount14(T,(T,i)=>isSolid[T.mat[i]]);
+ if(T.key==='wardweaver'){T.ward0=hCount14(T,(T,i)=>T.mat[i]===M.WARD);T.wardSnap={mat:T.mat.slice(),pc:T.pc.slice(),ke:T.ke.slice()};T.wardDown=0;T.wardQuiet=0;}
+ if(T.key==='quickstep'){T.blinks=0;T.blCd=0;}
+ if(T.key==='stormcaller'){T.rage=0;T.stCd=0;}
+ if(T.key==='wildhide'){T.whRage=0;T.whQuiet=0;T.whHeal=0;}
+}
+var _spawnT14e=spawnTarget;spawnTarget=function(k,x){const T=_spawnT14e(k,x);if(T)heroInit14(T);return T;};
+function hShift14(T,dx){const nx=clamp(T.x+dx,-T.w*0.3,WORLD_W-T.w*0.7);const d=nx-T.x;moveT(T,Math.round(d),0);const r=restY(T,false);if(!T.fly14)moveT(T,0,Math.round(r-T.y));}
+function afterimage14(T){HFX.push({kind:'ghost',T,x:T.x,y:T.y,t:0,life:0.45});}
+// ---------- projectile hooks ----------
+var _onEnter14e=onEnter;onEnter=function(p,T,i,x,y,ux,uy){
+ if(T&&T.h14){
+  if(T.key==='mirrorguard'&&T.mat[i]===M.MIRROR&&!p.mirrored){ // reflect straight back toward the shooter
+   p.mirrored=1;const sp=Math.hypot(p.vx,p.vy)*0.8;p.vx=-ux*sp+rnd(-20,20);p.vy=-uy*sp-rnd(40,140);p.x=x-ux*4;p.y=y-uy*4;p.pen*=0.8;p.inside=null;
+   sparks(x,y,-ux,-uy,14,420);SND.play('clang',0.9);T.kx=clamp((T.kx||0)+1.5,-4,4);HFX.push({kind:'ring',x,y,t:0,life:0.3,r:6,col:'#d8dde1'});
+   report({round:p.w.name,target:T.name,pen:0,res:'REFLECTED',note:'sent back by the mirror shield'});return;}
+  if(T.key==='wardweaver'&&T.mat[i]===M.WARD){const blast=p.kind==='he'||p.kind==='heat'||p.kind==='cluster'||p.w.rocket;
+   wardHit14(T,x,y,blast?16:p.w.small?2.2:7);p.dead=1;p.btDone=1;if(blast&&p.w.blast)explode(x-ux*6,y-uy*6,p.w.blast,{src:'he'});return;}
+ }
+ return _onEnter14e(p,T,i,x,y,ux,uy);};
+function wardHit14(T,x,y,dmg){const w=T.w;const R=dmg>10?26:dmg>4?16:9;const cx=x-T.x,cy=y-T.y;let broke=0;
+ for(let yy=Math.max(0,Math.floor(cy-R));yy<=Math.min(T.h-1,cy+R);yy++)for(let xx=Math.max(0,Math.floor(cx-R));xx<=Math.min(w-1,cx+R);xx++){const d=Math.hypot(xx-cx,yy-cy);if(d>R)continue;const i=yy*w+xx;if(T.mat[i]!==M.WARD)continue;if(d>R*0.6&&Math.random()<0.4)continue;T.mat[i]=M.AIR;T.ke[i]=0;T.base[i]=0;T.px[i]=0;dirty(T,xx,yy);broke++;}
+ T.wardQuiet=0;HFX.push({kind:'ring',x,y,t:0,life:0.35,r:R*0.6,col:'#d8b46a'});SND.play('zap',0.35);
+ const left=hCount14(T,(T,i)=>T.mat[i]===M.WARD);if(left<T.ward0*0.25&&!T.wardDown){T.wardDown=1;UI.evt&&UI.evt('WARD BROKEN',T.name);SND.play('crack',0.8);}}
+// ---------- per-frame behaviour ----------
+function quickstepTick(T,dt){T.blCd-=dt;if(T.blCd>0||T.tumb)return;const cx=T.x+T.w/2,cy=T.y+T.h*0.55;
+ for(const p of PROJ){if(p.dead||p.inside)continue;const dx=cx-p.x,dy=cy-p.y;const d=Math.hypot(dx,dy);if(d>230||d<8)continue;const sp=Math.hypot(p.vx,p.vy);if(sp<50)continue;if((p.vx*dx+p.vy*dy)/sp<d*0.85)continue;
+  // closest approach to the body
+  const t=Math.max(0,(dx*p.vx+dy*p.vy)/(sp*sp));const mx=p.x+p.vx*t-cx,my=p.y+p.vy*t-cy;if(Math.hypot(mx,my)>T.h*0.62)continue;
+  afterimage14(T);const dir=p.vx>0?-1:1;const jump=Math.random()<0.45;
+  if(jump){T.fly14=1;T.held=1;moveT(T,0,-Math.round(rnd(70,120)));T.qAir=0.55;hShift14(T,dir*rnd(20,60));}
+  else hShift14(T,(Math.random()<0.7?dir:-dir)*rnd(110,190));
+  for(let k=0;k<8;k++)dustP(cx+rnd(-20,20),T.y+T.h*0.2,rnd(-80,80),-rnd(10,60),rnd(0.4,0.8),rnd(2,4));
+  SND.play('zap',0.3);T.blinks++;T.blCd=0.32;report({round:p.w.name,target:T.name,pen:0,res:'DODGED',note:'blinked out of the way · '+T.blinks+' so far'});break;}}
+function flyerTick14(T,dt){if(T.tumb){T.flyT=(T.flyT||0)+dt;if(T.flyT>2.2){T.flyT=0;}return;}
+ if(T.flipped)rot180(T);T.held=1;T.fall=0;T.vy=0;const cx=T.x+T.w/2;const want=gY(cx)-120-T.h+Math.sin(NOW*2.6+T.x*0.013)*6;const d=want-T.y;const st=clamp(Math.round(d*Math.min(1,dt*3)),-3,3)||(Math.abs(d)>1?Math.sign(d):0);if(st)moveT(T,0,st);
+ if(Math.random()<dt*30){for(const fx of [0.42,0.56])fireP(T.x+T.w*fx,T.y+T.h-2,rnd(-15,15),rnd(60,140),rnd(0.12,0.25),rnd(1,2));}}
+var _tumbleT14e=tumbleT;tumbleT=function(T,vx,vy,va){const r=_tumbleT14e(T,vx,vy,va);if(T&&T.key==='skywarden')T.skyDown=NOW;return r;};
+function skyRecover14(dt){for(let k=TUMB.length-1;k>=0;k--){const b=TUMB[k];const T=b.tgt;if(!T||T.key!=='skywarden')continue;if(NOW-(T.skyDown||NOW)>2.4&&b.rest!==undefined){/* lift off */}}}
+function stormTick14(T,dt){T.stCd-=dt;if(T.dmg!==T.stD){const dd=T.dmg-(T.stD||0);T.stD=T.dmg;if(dd>0){T.rage+=dd;}}
+ if(T.rage>=14&&T.stCd<=0){T.rage=0;T.stCd=1.6;let g=null,gd=1e9;for(const q of guns){const d=Math.abs(q.x-(T.x+T.w/2));if(d<gd){gd=d;g=q;}}
+  const X=g?g.x+rnd(-30,30):(T.x+T.w/2+rnd(-500,-300));lightning(X);UI.evt&&UI.evt('THUNDERSTRUCK','Stormcaller answers with lightning');}}
+function wildTick14(T,dt){if(T.whD===undefined)T.whD=T.dmg;if(T.dmg!==T.whD){T.whQuiet=0;T.whD=T.dmg;}else T.whQuiet+=dt;
+ const solid=hCount14(T,(T,i)=>isSolid[T.mat[i]]&&(MATS[T.mat[i]].dummy));const missing=Math.max(0,(T.hD0===undefined?(T.hD0=solid):T.hD0)-solid);
+ const rage=clamp(missing/Math.max(1,T.hD0*0.35),0,1);if(rage>0.45&&!T.whEnraged){T.whEnraged=1;UI.evt&&UI.evt('ENRAGED',T.name+' · tougher and hits back');}if(rage<0.2&&!(T.whRiseT>0))T.whEnraged=0;if(T.whRiseT>0){T.whRiseT-=dt;T.whEnraged=1;}T.whRage=rage;
+ if(T.whEnraged){T.enrCd=(T.enrCd||0)-dt;if(T.enrCd<=0){T.enrCd=2.4;let g=null,gd=1e9;for(const q of guns){const d=Math.abs(q.x-(T.x+T.w/2));if(d<gd){gd=d;g=q;}}
+   if(g&&gd<1400){const dir=Math.sign(g.x-(T.x+T.w/2))||1;for(let k=0;k<3;k++)debris(T.x+T.w/2,T.y+T.h*0.3,dir*rnd(500,800),-rnd(150,350),hexPack('#4a443c'),false);
+    g.ang=(g.ang||0)+rnd(-0.25,0.25);addShake(3);SND.play('thud',0.8);}}}
+ // regenerate: after 1.6 s without being hit, wounds close
+ if(T.whQuiet>1.6&&missing>0){T.whHeal+=dt*40;let n=T.whHeal|0;T.whHeal-=n;if(n>0)regen14(T,n);}}
+function regen14(T,n){if(!T.wh0){const P=T.P;T.wh0={mat:P.mat,pc:P.pc,ke:P.ke,part:P.part};}const H=T.wh0;if(H.mat.length!==T.mat.length)return;const w=T.w;ownArrays(T);
+ for(let pass=0;pass<n;pass++){let done=0;for(let i=0;i<T.mat.length&&!done;i++){if(!H.mat[i]||T.mat[i]===H.mat[i]||!isSolid[H.mat[i]])continue;const x=i%w;
+   const nb=(x>0&&T.mat[i-1]&&isSolid[T.mat[i-1]])||(x<w-1&&T.mat[i+1]&&isSolid[T.mat[i+1]])||(i>=w&&T.mat[i-w]&&isSolid[T.mat[i-w]])||(i+w<T.mat.length&&T.mat[i+w]&&isSolid[T.mat[i+w]]);if(!nb)continue;
+   T.mat[i]=H.mat[i];T.ke[i]=H.ke[i]*(0.6+0.4*T.whRage);T.pc[i]=H.pc[i];T.part[i]=H.part[i];const y=(i/w)|0;reshade(T,x,y);T.px[i]=pxMix(T.base[i],hexPack('#d8b48a'),0.45);done=1;}}
+}
+function wardTick14(T,dt){T.wardQuiet+=dt;if(T.wardQuiet<3.2)return;const H=T.wardSnap;if(!H||H.mat.length!==T.mat.length)return;let n=Math.ceil(dt*260),grew=0;ownArrays(T);
+ for(let i=0;i<T.mat.length&&n>0;i++){if(H.mat[i]!==M.WARD||T.mat[i])continue;const x=i%T.w;const nb=(x>0&&T.mat[i-1]===M.WARD)||(x<w2(T)-1&&T.mat[i+1]===M.WARD)||(i>=T.w&&T.mat[i-T.w]===M.WARD)||(i+T.w<T.mat.length&&T.mat[i+T.w]===M.WARD);if(!nb&&Math.random()<0.97)continue;
+  T.mat[i]=M.WARD;T.ke[i]=H.ke[i];T.pc[i]=H.pc[i];const y=(i/T.w)|0;reshade(T,x,y);n--;grew++;}
+ if(grew&&T.wardDown&&hCount14(T,(T,i)=>T.mat[i]===M.WARD)>T.ward0*0.9){T.wardDown=0;UI.evt&&UI.evt('WARD RESTORED',T.name);}}
+function w2(T){return T.w;}
+function heroTick14(dt){for(const T of targets.slice()){if(!T.h14)continue;try{
+  if(T.key==='quickstep'){quickstepTick(T,dt);if(T.qAir>0){T.qAir-=dt;if(T.qAir<=0){T.fly14=0;T.held=0;}}}
+  else if(T.key==='skywarden')flyerTick14(T,dt);
+  else if(T.key==='stormcaller')stormTick14(T,dt);
+  else if(T.key==='wildhide')wildTick14(T,dt);
+  else if(T.key==='wardweaver')wardTick14(T,dt);
+ }catch(e){console.error(e);}}
+ for(let k=HFX.length-1;k>=0;k--){HFX[k].t+=dt;if(HFX[k].t>HFX[k].life)HFX.splice(k,1);}}
+var _update14e=update;update=function(dt,rdt){_update14e(dt,rdt);heroTick14(dt);};
+function heroDraw14(){for(const f of HFX){const a=1-f.t/f.life;if(f.kind==='ring'){ctx.strokeStyle=f.col;ctx.globalAlpha=a*0.8;ctx.lineWidth=2;ctx.beginPath();ctx.arc(f.x,f.y,f.r*(0.5+f.t/f.life),0,6.283);ctx.stroke();ctx.globalAlpha=1;}
+  else if(f.kind==='ghost'&&f.T.cv){ctx.globalAlpha=a*0.35;ctx.drawImage(f.T.cv,f.x,f.y);ctx.globalAlpha=1;}}}
+var _drawTargets14e=drawTargets;drawTargets=function(){_drawTargets14e();try{heroDraw14();}catch(e){}};
+
+// ================= v14f: sandbox toys — chain reactions, physics toys, moving targets =================
+const TOY14={dominoes:1,seesaw:1,boulder:1,powderkeg:1,fireworkrack:1,fueltanker:0,bell:1,springpad:1,ducktarget:1};
+// ---------- DOMINO RUN ----------
+SPECS.dominoes={name:'Domino run',sub:'9 tall tiles · knock one, they all fall',build(){const B=new Builder(6.6,1.7,0.05);
+ const cols=['#e6dcc4','#2d2a2c'];
+ for(let k=0;k<9;k++){const x=0.25+k*0.68;const c=cols[k%2];B.rect(M.WOOD,x,0,0.17,1.55,{col:c,part:20+k});
+  B.rect(M.WOOD,x+0.02,1.5,0.13,0.03,{col:'#f0e8d4',part:20+k,only:[M.WOOD]});
+  const n=(k%6)+1;for(let q=0;q<n;q++)B.circ(M.WOOD,x+0.085+(q%2?0.035:-0.035)*(n>1?1:0),1.25-Math.floor(q/2)*0.16,0.026,{col:k%2?'#e6dcc4':'#8e2a22',part:20+k,only:[M.WOOD]});
+  B.rect(M.WOOD,x+0.01,0.1,0.15,0.02,{col:k%2?'#6a6560':'#b8ad96',part:20+k,only:[M.WOOD]});}
+ return B;}};
+// ---------- SEESAW LAUNCHER ----------
+SPECS.seesaw={name:'Seesaw launcher',sub:'Drop or blast the high end · launches what sits on the low end',build(){const B=new Builder(4.2,1.9,0.05);
+ B.poly(M.STEEL,[[1.75,0],[2.45,0],[2.25,0.3],[1.95,0.3]],{col:'#3a3d42'});B.poly(M.STEEL,[[2.02,0.2],[2.18,0.2],[2.14,0.95],[2.06,0.95]],{col:'#4a4f55'});
+ B.poly(M.WOOD,[[0.1,1.35],[4.1,0.25],[4.1,0.4],[0.1,1.5]],{col:'#8a6238'});B.poly(M.WOOD,[[0.1,1.35],[4.1,0.25],[4.1,0.29],[0.1,1.39]],{col:'#a87a48',only:[M.WOOD]});
+ B.circ(M.STEEL,2.1,0.92,0.09,{col:'#9aa2aa'});B.circ(M.GUN,2.1,0.92,0.035);
+ B.rect(M.STEEL,0.1,1.33,0.12,0.18,{col:'#6d747c'});B.rect(M.STEEL,3.98,0.24,0.12,0.18,{col:'#6d747c'});
+ return B;}};
+// ---------- BOULDER ----------
+SPECS.boulder={name:'Boulder',sub:'3 t granite · rolls and crushes',build(){const B=new Builder(1.7,1.6,0.05);
+ const P=[];for(let k=0;k<14;k++){const a=k/14*Math.PI*2,r=0.74*(1+0.06*Math.sin(k*2.3));P.push([0.85+Math.cos(a)*r,0.8+Math.sin(a)*r*0.95]);}
+ B.poly(M.STONE,P,{col:'#7d776d'});
+ B.poly(M.STONE,[[0.5,1.1],[0.8,1.35],[1.1,1.2],[0.9,0.95]],{col:'#8d877c',only:[M.STONE]});B.path(M.STONE,[[0.4,0.7],[0.7,0.6],[0.9,0.75]],2,{col:'#5e5950',only:[M.STONE]});B.path(M.STONE,[[1.0,0.5],[1.25,0.62],[1.3,0.9]],2,{col:'#5e5950',only:[M.STONE]});
+ for(let k=0;k<26;k++){const a=k*2.4,r=0.2+(k%5)*0.1;B.circ(M.STONE,0.85+Math.cos(a)*r,0.8+Math.sin(a)*r,0.025,{col:k%2?'#6b665d':'#918b80',only:[M.STONE]});}
+ return B;}};
+// ---------- POWDER KEG ----------
+SPECS.powderkeg={name:'Powder keg',sub:'Oak keg of black powder · boom · lights nearby kegs',build(){const B=new Builder(0.8,0.95,0.02);
+ const P=[[0.14,0.02],[0.66,0.02],[0.74,0.25],[0.76,0.48],[0.74,0.7],[0.66,0.92],[0.14,0.92],[0.06,0.7],[0.04,0.48],[0.06,0.25]];B.poly(M.WOOD,P,{col:'#7a5230'});
+ for(let k=1;k<7;k++)B.line(M.WOOD,0.05+k*0.1,0.03,0.05+k*0.1,0.91,1,{col:'#5e3d22',only:[M.WOOD]});
+ for(const y of [0.14,0.74])B.rect(M.STEEL,0.05,y,0.7,0.06,{col:'#3c3f43',only:[M.WOOD]});
+ B.rect(M.GAS,0.18,0.2,0.44,0.55,{only:[M.WOOD]});B.circ(M.WOOD,0.4,0.47,0.1,{col:'#c9b58a',only:[M.GAS]});
+ B.rect(M.WOOD,0.36,0.92,0.08,0.04,{col:'#3a2a1c'});
+ return B;}};
+// ---------- FIREWORK RACK ----------
+SPECS.fireworkrack={name:'Firework rack',sub:'9 rockets · lit by a hit · colourful bursts',build(){const B=new Builder(1.8,1.5,0.02);
+ B.poly(M.WOOD,[[0.05,0],[0.2,0],[0.55,1.05],[0.42,1.05]],{col:'#6a4a2c'});B.poly(M.WOOD,[[1.75,0],[1.6,0],[1.25,1.05],[1.38,1.05]],{col:'#6a4a2c'});
+ B.rect(M.WOOD,0.15,0.45,1.5,0.08,{col:'#7a5634'});
+ const cols=['#a8322a','#d8cfc0','#2f4a8a','#c9a23a','#a8322a','#2f4a8a','#d8cfc0','#c9a23a','#a8322a'];
+ for(let k=0;k<9;k++){const x=0.2+k*0.16;B.rect(M.AMMO,x,0.53,0.12,0.62,{col:cols[k],part:40+k});B.poly(M.AMMO,[[x,1.15],[x+0.06,1.3],[x+0.12,1.15]],{col:cols[(k+2)%9],part:40+k});B.rect(M.AMMO,x,0.66,0.12,0.05,{col:'#e8e0cc',part:40+k,only:[M.AMMO]});B.line(M.WOOD,x+0.06,0.53,x+0.06,0.3,1.2,{col:'#3a3028'});}
+ B.rect(M.WOOD,0.1,1.02,1.6,0.06,{col:'#5a3f26'});
+ return B;}};
+// ---------- TEMPLE BELL ----------
+SPECS.bell={name:'Temple bell',sub:'Bronze · rings when hit · shockwave shoves loose things',build(){const B=new Builder(2.2,3.2,0.05);
+ for(const x of [0.15,1.85]){B.rect(M.WOOD,x,0,0.2,2.9,{col:'#5a3b24'});B.rect(M.STONE,x-0.08,0,0.36,0.18,{col:'#7d776d'});}
+ B.rect(M.WOOD,0.05,2.85,2.1,0.22,{col:'#6a462a'});B.poly(M.WOOD,[[0.0,3.07],[1.1,3.2],[2.2,3.07]],{col:'#4a301d'});
+ B.rect(M.STEEL,1.05,2.55,0.1,0.32,{col:'#3c3f43'});
+ const P=[];for(let k=0;k<=16;k++){const a=Math.PI*k/16;P.push([1.1+Math.cos(a)*0.55,2.0+Math.sin(a)*0.55]);}
+ P.push([1.78,1.25],[1.86,1.12],[0.34,1.12],[0.42,1.25]);B.poly(M.BRASS,P,{col:'#8a6a34'});
+ B.poly(M.BRASS,[[0.36,1.12],[1.84,1.12],[1.8,1.22],[0.4,1.22]],{col:'#6e5226',only:[M.BRASS]});
+ for(let r=0;r<3;r++)for(let c=0;c<4;c++)B.circ(M.BRASS,0.72+c*0.25,1.55+r*0.18,0.03,{col:'#6e5226',only:[M.BRASS]});
+ B.rect(M.BRASS,0.55,2.12,1.1,0.06,{col:'#a3803f',only:[M.BRASS]});
+ return B;}};
+// ---------- SPRING PAD ----------
+SPECS.springpad={name:'Spring pad',sub:'Launches whatever lands on it or stands near a blast',build(){const B=new Builder(1.8,0.8,0.02);
+ B.rect(M.STEEL,0.05,0,1.7,0.16,{col:'#3a3d42'});B.rect(M.STEEL,0.1,0.5,1.6,0.14,{col:'#8e2a22'});
+ for(let k=0;k<4;k++){const x=0.3+k*0.4;B.path(M.STEEL,[[x-0.1,0.16],[x+0.1,0.25],[x-0.1,0.34],[x+0.1,0.43],[x-0.1,0.5]],3,{col:'#9aa2aa'});}
+ B.rect(M.STEEL,0.1,0.6,1.6,0.04,{col:'#c0b8a4',only:[M.STEEL]});
+ return B;}};
+// ---------- MOVING DUCK TARGET ----------
+SPECS.ducktarget={name:'Moving duck target',sub:'Rolls back and forth on a rail cart · pops up again',build(){const B=new Builder(1.4,1.7,0.02);
+ B.rect(M.STEEL,0.05,0.0,1.3,0.08,{col:'#3a3d42'});
+ for(const x of [0.3,1.1]){B.circ(M.STEEL,x,0.17,0.13,{col:'#5a5f66'});B.circ(M.GUN,x,0.17,0.05);}
+ B.poly(M.STEEL,[[0.1,0.26],[1.3,0.26],[1.22,0.5],[0.18,0.5]],{col:'#7a2f26'});B.rect(M.STEEL,0.62,0.5,0.16,0.35,{col:'#4a4f55'});
+ // duck silhouette plate
+ const D=[[0.35,0.85],[0.3,1.1],[0.42,1.32],[0.66,1.4],[0.86,1.3],[0.9,1.18],[1.12,1.14],[0.9,1.06],[0.86,0.98],[0.95,0.9],[0.8,0.85]];
+ B.poly(M.STEEL,D,{col:'#d8c25a'});B.circ(M.STEEL,0.62,1.22,0.035,{col:'#1d1d1f',only:[M.STEEL]});B.poly(M.STEEL,[[0.45,0.95],[0.75,0.95],[0.7,1.1],[0.48,1.1]],{col:'#c2a94a',only:[M.STEEL]});
+ B.poly(M.STEEL,[[0.4,0.85],[0.85,0.85],[0.85,0.8],[0.4,0.8]],{col:'#5a5f66'});
+ return B;}};
+
+for(const s0 of SPAWN){if(s0[0]==='stuff'){for(const k of ['dominoes','seesaw','boulder','powderkeg','fireworkrack','bell','springpad','ducktarget'])if(!s0[2].includes(k))s0[2].push(k);}}
+
+// ================= v14g: sandbox toy mechanics =================
+const FALL14=[]; // falling pieces {c,x,y,w,h,a,va,dir,px,py,T,cells,landed,kind}
+const FWK=[];    // flying fireworks
+const TOYC={t:0};
+function partCells14(T,id){const c=[];for(let i=0;i<T.mat.length;i++)if(T.part[i]===id&&T.mat[i])c.push(i);return c;}
+function partBox14(T,cells){let x0=1e9,y0=1e9,x1=-1,y1=-1;for(const i of cells){const x=i%T.w,y=(i/T.w)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}return [x0,y0,x1,y1];}
+function snapPart14(T,cells){const [x0,y0,x1,y1]=partBox14(T,cells);const bw=x1-x0+1,bh=y1-y0+1;const c=document.createElement('canvas');c.width=bw;c.height=bh;const g=c.getContext('2d');const im=g.createImageData(bw,bh);const u=new Uint32Array(im.data.buffer);
+ for(const i of cells){const x=i%T.w,y=(i/T.w)|0;u[(y-y0)*bw+(x-x0)]=T.heat[i]>40?blendHot(T.base[i],Math.min(120,T.heat[i])):T.base[i];}g.putImageData(im,0,0);return {c,x0,y0,bw,bh};}
+function clearCells14(T,cells){for(const i of cells){T.mat[i]=M.AIR;T.ke[i]=0;T.heat[i]=0;const x=i%T.w,y=(i/T.w)|0;T.base[i]=0;T.px[i]=0;dirty(T,x,y);}}
+// ---------- dominoes ----------
+function dominoTip14(T,k,dir){if(!T.domF)T.domF={};if(T.domF[k])return;const cells=partCells14(T,20+k);if(cells.length<20){T.domF[k]=1;return;}T.domF[k]=1;
+ const s=snapPart14(T,cells);clearCells14(T,cells);
+ // pivot: bottom corner in the fall direction
+ const px=dir>0?T.x+s.x0+s.bw:T.x+s.x0, py=T.y+s.y0+s.bh;
+ FALL14.push({c:s.c,w:s.bw,h:s.bh,a:0,va:0,dir,px,py,T,k,landed:0,t:0});SND.play('clatter',0.25);}
+function dominoTick14(T){if(T.domD===undefined){T.domD=T.dmg;T.domN=[];for(let k=0;k<9;k++)T.domN.push(partCells14(T,20+k).length);return;}
+ if(T.dmg===T.domD)return;T.domD=T.dmg;
+ for(let k=0;k<9;k++){if(T.domF&&T.domF[k])continue;const n=partCells14(T,20+k).length;if(n<T.domN[k]-3){ // find which side was hit: look at neighbour damage
+   const dir=k<=4?1:-1;dominoTip14(T,k,dir);}}}
+function fallTick14(dt){for(let q=FALL14.length-1;q>=0;q--){const f=FALL14[q];f.t+=dt;
+ if(!f.landed){f.va+=dt*(2.2+Math.abs(f.a)*9);f.a+=f.dir*f.va*dt;
+  if(Math.abs(f.a)>=1.25){f.a=f.dir*1.25;f.landed=1;SND.play('thud',0.35);for(let s=0;s<5;s++)dustP(f.px+f.dir*f.h*0.9,f.py-2,rnd(-40,40),-rnd(10,40),rnd(0.5,1),rnd(2,3));
+   // knock the next domino in this run, and anything standing right after the run
+   const T=f.T;if(targets.includes(T)){const nk=f.k+f.dir;if(nk>=0&&nk<9)later(0.02,()=>dominoTip14(T,nk,f.dir));
+    if((f.dir>0&&f.k===8)||(f.dir<0&&f.k===0)){const ex=f.px+f.dir*(f.h+70);for(const O of targets){if(O===T||ex<O.x-20||ex>O.x+O.w+20)continue;
+      if(O.key==='dominoes'){dominoTip14(O,f.dir>0?0:8,f.dir);}else if(O.key==='powderkeg'){kegBoom14(O);}else if(TUMBLE.has(O.key)||smallT(O))tumbleT(O,f.dir*160,-60,f.dir*3);}}}}}
+ else if(!targets.includes(f.T)&&f.t>0){/* keep lying */}
+ }}
+function fallDraw14(){for(const f of FALL14){ctx.save();ctx.translate(f.px,f.py);ctx.rotate(f.a);const ox=f.dir>0?-f.w:0;ctx.drawImage(f.c,ox,-f.h);ctx.restore();}}
+// ---------- powder kegs ----------
+function kegBoom14(T){if(T.kegDone||!targets.includes(T))return;T.kegDone=1;const x=T.x+T.w/2,y=T.y+T.h/2;
+ explode(x,y,{R:95,bp:42,frags:40,fpen:7},{src:'keg'});for(let k=0;k<10;k++)smokeP(x+rnd(-30,30),y+rnd(-20,20),rnd(-40,40),-rnd(30,90),rnd(1.5,3),rnd(6,12),true);
+ removeTargetQuiet14(T);
+ for(const O of targets.slice()){if(O.key!=='powderkeg'||O.kegDone)continue;const d=Math.hypot(O.x+O.w/2-x,O.y+O.h/2-y);if(d<230)later(0.12+d/900,()=>kegBoom14(O));}
+ for(const O of targets.slice()){if(O.key==='fireworkrack'){const d=Math.hypot(O.x+O.w/2-x,O.y-y);if(d<240)fwLaunch14(O);}}}
+function removeTargetQuiet14(T){const k=targets.indexOf(T);if(k>=0)targets.splice(k,1);for(let q=FIRES.length-1;q>=0;q--)if(FIRES[q].T===T)FIRES.splice(q,1);}
+// ---------- fireworks ----------
+const FWCOL=['#c9533a','#e0c27a','#d8d2c4','#b8763a','#8a9a4a'];
+function fwLaunch14(O){if(!O.fwQ){O.fwQ=[];for(let k=0;k<9;k++)if(partCells14(O,40+k).length>10)O.fwQ.push(40+k);O.fwT=0;}O.fwOn=1;}
+function fwTick14(dt){for(const O of targets){if(O.key!=='fireworkrack')continue;
+  if(!O.fwOn){if(O.fwD===undefined){O.fwD=O.dmg;continue;}if(O.dmg!==O.fwD){O.fwD=O.dmg;fwLaunch14(O);}continue;}
+  O.fwT-=dt;if(O.fwT>0||!O.fwQ.length)continue;O.fwT=rnd(0.25,0.5);const id=O.fwQ.shift();const cells=partCells14(O,id);if(!cells.length)continue;const [x0,y0,x1,y1]=partBox14(O,cells);clearCells14(O,cells);
+  FWK.push({x:O.x+(x0+x1)/2,y:O.y+y0,vx:rnd(-60,60),vy:-rnd(520,680),t:0,fuse:rnd(0.9,1.3),col:FWCOL[(Math.random()*FWCOL.length)|0]});SND.play('thump',0.35);}
+ for(let k=FWK.length-1;k>=0;k--){const f=FWK[k];f.t+=dt;f.vy+=260*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;if(Math.random()<0.8)fireP(f.x,f.y+6,rnd(-10,10),rnd(20,60),rnd(0.1,0.25),rnd(1,2));
+  if(f.t>f.fuse||f.vy>0){FWK.splice(k,1);fwBurst14(f.x,f.y,f.col);}}}
+function fwBurst14(x,y,col){const c=hexPack(col);for(let k=0;k<70;k++){const a=Math.random()*6.283,v=rnd(80,330);debris(x,y,Math.cos(a)*v,Math.sin(a)*v,Math.random()<0.75?c:hexPack('#e8c98a'),false);}
+ SND.play('pop',0.9);addShake(2);explode(x,y,{R:34,bp:9,frags:10,fpen:3},{src:'fw'});}
+function fwDraw14(){for(const f of FWK){ctx.fillStyle='#d8cfc0';ctx.fillRect(f.x-1.5,f.y-4,3,8);}}
+// ---------- bell ----------
+function bellTick14(T){if(T.bellD===undefined){T.bellD=T.dmg;return;}if(T.dmg===T.bellD)return;const dd=T.dmg-T.bellD;T.bellD=T.dmg;if(dd<1||NOW-(T.bellT||-9)<0.5)return;T.bellT=NOW;T.kx=6;SND.play('clang',1);
+ const cx=T.x+T.w/2,cy=T.y+T.h*0.45;HFX.push({kind:'ring',x:cx,y:cy,t:0,life:0.6,r:120,col:'#c9a86a'});
+ for(const b of BODIES){const d=Math.hypot(b.x-cx,b.y-cy);if(d<420){const s=(1-d/420)*260;b.vx+=(b.x-cx)/(d+1)*s;b.vy-=s*0.5;b.rest=0;}}
+ for(const O of targets){if(O===T)continue;const d=Math.hypot(O.x+O.w/2-cx,O.y+O.h/2-cy);if(d<380){const dir=Math.sign(O.x+O.w/2-cx)||1;if(O.key==='dominoes')dominoTip14(O,dir>0?0:8,dir);else if(TUMBLE.has(O.key)||smallT(O))tumbleT(O,dir*(1-d/380)*300,-80,dir*2);}}}
+// ---------- spring pad ----------
+function springLaunch14(S,O,power){if(!O||O===S||O.held)return;const vy=-(power||rnd(520,680));
+ if(O.P.solo&&O.P.dum&&O.P.dum.length&&!HERO14[O.key]){ragdoll(O,0,rnd(-60,60),vy,false);SND.play('thump',0.8);return;}
+ if(TUMBLE.has(O.key)||smallT(O)||TOY14[O.key]){tumbleT(O,rnd(-80,80),vy,rnd(-4,4));SND.play('thump',0.8);S.kx=3;}}
+function springTick14(T){for(const O of targets){if(O===T||O.held)continue;const ox=O.x+O.w/2;if(ox<T.x-6||ox>T.x+T.w+6)continue;const gap=T.y-(O.y+O.h);if(gap>-22&&gap<8&&(!O.fall||Math.abs(O.vy||0)<30)){if(NOW-(O.sprT||-9)>1.2){O.sprT=NOW;springLaunch14(T,O);}}}}
+// ---------- seesaw ----------
+function seesawTick14(T){ // plank runs from high left (0.1,1.42) to low right (4.1,0.32) in local coords; low end is the right
+ if(T.ssD===undefined){T.ssD=T.dmg;return;}
+ const lowX=T.x+T.w*0.86,lowY=T.y+T.h-0.36*50;
+ if(T.dmg!==T.ssD){T.ssD=T.dmg;seesawFire14(T);}
+ for(const b of BODIES){if(b.vy<=40||b.seesaw)continue;if(b.x>T.x-10&&b.x<T.x+T.w*0.4&&Math.abs(b.y+bodyHH(b)-(T.y+T.h-1.4*50))<26){b.seesaw=1;seesawFire14(T);}}}
+function seesawFire14(T){if(NOW-(T.ssT||-9)<0.8)return;T.ssT=NOW;const lx=T.x+T.w*0.88;let best=null;
+ for(const O of targets){if(O===T)continue;const ox=O.x+O.w/2;if(Math.abs(ox-lx)<T.w*0.22&&O.y+O.h>=T.y+T.h-40){best=O;break;}}
+ SND.play('thump',0.7);
+ if(best){const pw=best.key==='boulder'?520:760;if(best.P.solo&&best.P.dum&&!HERO14[best.key])ragdoll(best,0,rnd(150,260),-pw,false);else tumbleT(best,rnd(220,340),-pw,rnd(-5,-2));}
+ for(const b of BODIES){if(Math.abs(b.x-lx)<T.w*0.25&&Math.abs(b.y-T.y-T.h)<60){b.vy=-rnd(500,700);b.vx+=rnd(150,300);b.rest=0;}}}
+// ---------- boulder ----------
+function boulderTick14(T){if(T.bD===undefined){T.bD=T.dmg;return;}if(T.dmg!==T.bD){T.bD=T.dmg;if(!T.tumb){let dir=T.bDir||0;if(!dir){let bd=1e9;for(const O of targets){if(O===T||O.key==='boulder')continue;const d=O.x+O.w/2-(T.x+T.w/2);if(Math.abs(d)<bd){bd=Math.abs(d);dir=Math.sign(d)||1;}}dir=dir||1;}tumbleT(T,dir*240,-40,dir*3);}}}
+var _updBodies14g=updBodies;updBodies=function(dt){_updBodies14g(dt);
+ for(const b of BODIES){if(!b.tgt||b.tgt.key!=='boulder'||b.rest>20)continue;const sp=Math.max(Math.hypot(b.vx,b.vy),b.roll14?120:0);if(sp<60)continue;
+  for(const O of targets.slice()){if(O===b.tgt)continue;const hw=bodyHW(b),hh=bodyHH(b);if(b.x+hw<O.x||b.x-hw>O.x+O.w||b.y+hh<O.y||b.y-hh>O.y+O.h)continue;
+   const dir=Math.sign(b.vx)||1;if(O.key==='powderkeg'){kegBoom14(O);continue;}if(O.key==='dominoes'){dominoTip14(O,dir>0?0:8,dir);continue;}
+   // crush: carve cells near contact
+   const cx=clamp(b.x+dir*hw*0.8,O.x,O.x+O.w),cy=clamp(b.y,O.y,O.y+O.h);let n=0;for(let k=0;k<26;k++){const i=tIdx(O,cx+rnd(-14,14),cy+rnd(-18,18));if(i>=0&&O.mat[i]&&isSolid[O.mat[i]]&&!ARMOUR[O.mat[i]]){removeCell(O,i,true);n++;}}
+   if(n){O.isl=1;b.vx*=0.82;}if((TUMBLE.has(O.key)||smallT(O))&&sp>150)tumbleT(O,dir*sp*0.5,-80,dir*3);}}};
+// ---------- moving duck ----------
+function duckTick14(T,dt){if(T.held)return;if(T.dkX===undefined){T.dkX=T.x;T.dkDir=1;T.dkDown=0;}
+ if(T.dkDown){T.dkDown-=dt;if(T.dkDown<=0&&T.dkSnap&&targets.includes(T)){const S=T.dkSnap;ownArrays(T);for(let i=0;i<T.mat.length;i++){T.mat[i]=S.mat[i];T.ke[i]=S.ke[i];T.pc[i]=S.pc[i];T.part[i]=S.part[i];}shadeAll(T);T.px.set(T.base);T.cx.putImageData(T.img,0,0);T.dkGone=0;}return;}
+ if(!T.dkSnap)T.dkSnap={mat:T.mat.slice(),ke:T.ke.slice(),pc:T.pc.slice(),part:T.part.slice()};
+ if(T.dmg>(T.dkDmg||0)+6&&!T.dkGone){T.dkDmg=T.dmg;}
+ // knocked flat?
+ let top=0;for(let i=0;i<T.mat.length;i++)if(T.mat[i]&&T.part[i]!==undefined){const y=(i/T.w)|0;if(T.h-y>top)top=T.h-y;}
+ moveT(T,T.dkDir*70*dt,0);if(T.x>T.dkX+170)T.dkDir=-1;if(T.x<T.dkX-170)T.dkDir=1;}
+// ---------- dispatch ----------
+function toyTick14(dt){for(const T of targets.slice()){try{
+  if(T.key==='dominoes')dominoTick14(T);else if(T.key==='powderkeg'){if(T.kegD===undefined)T.kegD=T.dmg;else if(T.dmg>T.kegD+2)kegBoom14(T);}
+  else if(T.key==='bell')bellTick14(T);else if(T.key==='springpad')springTick14(T);else if(T.key==='seesaw')seesawTick14(T);else if(T.key==='boulder')boulderTick14(T);else if(T.key==='ducktarget')duckTick14(T,dt);
+ }catch(e){console.error(e);}}
+ fallTick14(dt);fwTick14(dt);}
+var _update14g=update;update=function(dt,rdt){_update14g(dt,rdt);try{toyTick14(dt);}catch(e){console.error(e);}};
+var _drawTargets14g=drawTargets;drawTargets=function(){try{fallDraw14();}catch(e){} _drawTargets14g();try{fwDraw14();}catch(e){}};
+var _explode14g=explode;explode=function(X,Y,b,o){const r=_explode14g(X,Y,b,o);try{if(b&&b.bp>=6){const R=b.R/24*PPM;for(const T of targets.slice()){const d=Math.hypot(T.x+T.w/2-X,T.y+T.h/2-Y);
+  if(T.key==='powderkeg'&&d<R*1.6)later(0.1,()=>kegBoom14(T));
+  if(T.key==='springpad'&&d<R*2.2){for(const O of targets.slice()){if(O!==T&&Math.abs(O.x+O.w/2-(T.x+T.w/2))<T.w&&Math.abs(O.y+O.h-T.y)<20)springLaunch14(T,O,rnd(600,800));}}
+  if(T.key==='dominoes'&&d<R*1.5){const dir=T.x+T.w/2>X?1:-1;dominoTip14(T,dir>0?0:8,dir);}
+  if(T.key==='fireworkrack'&&d<R*1.6)fwLaunch14(T);}}}catch(e){}return r;};
+var _clearAll14g=clearAll;clearAll=function(q){FALL14.length=0;FWK.length=0;return _clearAll14g(q);};if(window.SPALL_SB)SPALL_SB.clearAll=clearAll;
+
+// ================= v14h: boulder roll, duck pop-up, Skywarden recovery =================
+function boulderPush14(T,dir,sp){if(!targets.includes(T)||T.held)return;if(T.tumb)return;tumbleT(T,dir*sp,-30,dir*sp/22);const b=T.tumb;if(b){b.roll14=dir;b.rollAge=0;}}
+function boulderTickH(T){if(T.bD2===undefined){T.bD2=T.dmg;return;}if(T.dmg!==T.bD2){const dd=T.dmg-T.bD2;T.bD2=T.dmg;if(dd>2&&!T.tumb){let dir=0,bd=1e9;for(const O of targets){if(O===T)continue;const d=O.x+O.w/2-(T.x+T.w/2);if(Math.abs(d)<bd&&Math.abs(d)<1600){bd=Math.abs(d);dir=Math.sign(d)||1;}}
+  boulderPush14(T,dir||1,330);}}}
+// keep rolling: low friction while rolling, spin follows travel
+var _tumbleT14h=tumbleT;tumbleT=function(T,vx,vy,va){const had=T&&T.tumb;const r=_tumbleT14h(T,vx,vy,va);if(T&&T.key==='boulder'&&T.tumb&&!had){T.tumb.roll14=Math.sign(vx)||1;T.tumb.rollAge=0;if(Math.abs(T.tumb.vx)<240)T.tumb.vx=T.tumb.roll14*300;}return r;};
+var _updBodies14h=updBodies;updBodies=function(dt){
+ for(const b of BODIES){if(!b.roll14||!b.tgt||b.tgt.key!=='boulder')continue;b.rollAge+=dt;
+  if(b.y+bodyHH(b)>=supportY(b.x,b.y+bodyHH(b)+3)-3){ if(Math.abs(b.vx)<260&&b.rollAge<4.5)b.vx=b.roll14*Math.max(Math.abs(b.vx)/0.55,200); }
+  b.va=b.vx/(b.h*0.45);b.rest=0;if(Math.abs(b.vx)<60)b.vx=b.roll14*240;
+  if(b.rollAge>5.5){b.roll14=0;}}
+ _updBodies14h(dt);};
+// boulder contact also starts other boulders rolling (chain)
+var _toyTick14h=toyTick14;toyTick14=function(dt){_toyTick14h(dt);for(const T of targets.slice()){if(T.key==='boulder')try{boulderTickH(T);}catch(e){console.error(e);}}};
+// ---------- duck: knocked flat, pops back up ----------
+function duckTickH(T,dt){if(!T.dkSnap)return;
+ if(T.dkDown>0){return;}
+ if(T.dkTot===undefined){T.dkTot=0;for(let i=0;i<T.mat.length;i++)if(T.dkSnap.mat[i])T.dkTot++;}
+ let n=0,duck=0;for(let i=0;i<T.mat.length;i++){if(T.mat[i])n++;if(T.mat[i]&&((i/T.w)|0)<T.h*0.5)duck++;}
+ if(T.dkDuck0===undefined)T.dkDuck0=duck;
+ if(T.dkD0===undefined)T.dkD0=T.dmg;
+ if(!T.dkGone&&(duck<T.dkDuck0-2||n<T.dkTot*0.85||T.dmg>=T.dkD0+2)){T.dkGone=1;T.dkDown=2.6;SND.play('clatter',0.5);
+  // fold the plate down: clear the duck plate cells, cart stays
+  ownArrays(T);for(let i=0;i<T.mat.length;i++)if(T.mat[i]&&((i/T.w)|0)<T.h*0.52){T.mat[i]=M.AIR;T.base[i]=0;T.px[i]=0;dirty(T,i%T.w,(i/T.w)|0);}}
+ if(T.dkGone&&T.dkDown<=0){}
+}
+var _duckTick14=duckTick14;duckTick14=function(T,dt){
+ if(T.dkDown>0){T.dkDown-=dt;moveT(T,T.dkDir*70*dt,0);if(T.x>T.dkX+170)T.dkDir=-1;if(T.x<T.dkX-170)T.dkDir=1;
+  if(T.dkDown<=0){const S=T.dkSnap;ownArrays(T);for(let i=0;i<T.mat.length;i++){T.mat[i]=S.mat[i];T.ke[i]=S.ke[i];T.pc[i]=S.pc[i];T.part[i]=S.part[i];}shadeAll(T);T.px.set(T.base);T.cx.putImageData(T.img,0,0);T.dkGone=0;T.dkDmg=T.dmg;T.dkD0=T.dmg;T.dkDuck0=undefined;SND.play('clack',0.5);}
+  return;}
+ _duckTick14(T,dt);try{duckTickH(T,dt);}catch(e){console.error(e);}};
+// ---------- Skywarden: knocked out of the sky, then flies back up ----------
+function skyRecoverH(dt){for(const b of TUMB){const T=b.tgt;if(!T||T.key!=='skywarden')continue;if(T.skyDown===undefined)T.skyDown=NOW;
+  if(NOW-T.skyDown>2.4){b.rest=99;b.age=99;b.vx=0;b.vy=0;}}
+ for(const T of targets){if(T.key!=='skywarden'||T.skyDown===undefined||T.tumb)continue;if(!T.skyUp){T.skyUp=1;T.skyDown=undefined;if(T.flipped)rot180(T);
+   for(let k=0;k<10;k++)dustP(T.x+T.w/2+rnd(-30,30),T.y+T.h,rnd(-60,60),-rnd(20,80),rnd(0.4,0.8),rnd(2,4));SND.play('whoosh',0.6);}}}
+var _heroTick14h=heroTick14;heroTick14=function(dt){_heroTick14h(dt);try{skyRecoverH(dt);}catch(e){console.error(e);}};
+
+// ================= v14i: Wildhide knockdown & regrowth, Skywarden knockdown, Wardweaver ward strength =================
+function whSnap14(T){if(T.whSnap)return;T.whSnap={mat:T.mat.slice(),ke:T.ke.slice(),pc:T.pc.slice(),part:T.part.slice()};}
+function whRestore14(T,frac){const S=T.whSnap;if(!S||S.mat.length!==T.mat.length)return;ownArrays(T);const w=T.w;
+ const lim=Math.round(T.h*(1-frac));
+ for(let i=0;i<T.mat.length;i++){const y=(i/w)|0;if(y<lim||!S.mat[i])continue;if(T.mat[i]===S.mat[i])continue;T.mat[i]=S.mat[i];T.ke[i]=S.ke[i];T.pc[i]=S.pc[i];T.part[i]=S.part[i];}
+ shadeAll(T);T.px.set(T.base);T.cx.putImageData(T.img,0,0);}
+function whDown14(T){if(T.whDown)return;whSnap14(T);T.whDown=1;T.whDT=0;T.whGrow=0;UI.evt&&UI.evt('WILDHIDE DOWN','knocked flat - regenerating');}
+var _dumTopple14i=dumTopple;dumTopple=function(T,di,vx,vy){const r=_dumTopple14i(T,di,vx,vy);if(T.key==='wildhide')whDown14(T);return r;};
+var _dummyHit14i=dummyHit;dummyHit=function(T,part,vx,vy,quiet,str,key){const r=_dummyHit14i(T,part,vx,vy,quiet,str,key);if(T.key==='wildhide'&&T.dead)whDown14(T);return r;};
+function wildTickH(T,dt){whSnap14(T);
+ if(!T.whDown){let n=0;for(let i=0;i<T.mat.length;i++)if(T.mat[i])n++;if(T.whN0===undefined)T.whN0=n;
+  if(n<T.whN0*0.45&&!T.dead){dumTopple(T,0,rnd(-60,60),-40);}
+  return;}
+ T.whDT+=dt;if(T.whDT<2.2)return;
+ T.whGrow=Math.min(1,T.whGrow+dt/2.6);
+ if(!T.whCleared){T.whCleared=1;for(let k=BODIES.length-1;k>=0;k--)if(BODIES[k].src===T&&!BODIES[k].tgt)BODIES.splice(k,1);
+  for(let k=RG.length-1;k>=0;k--)if(RG[k].T===T)RG.splice(k,1);for(let k=RAG.length-1;k>=0;k--){const J=RAG[k];if((J.a&&J.a.src===T)||(J.b&&J.b.src===T))RAG.splice(k,1);}
+  T.dead=false;T.gone={};T.top={};T.pd={};T.dh={};}
+ whRestore14(T,T.whGrow);
+ if(T.whGrow>=1){T.whDown=0;T.whCleared=0;T.whEnraged=1;T.whRiseT=9;T.whQuiet=0;UI.evt&&UI.evt('WILDHIDE RISES','fully regenerated - ENRAGED');SND.play('thud',1);addShake(4);
+  for(let k=0;k<14;k++)dustP(T.x+T.w/2+rnd(-30,30),T.y+T.h,rnd(-80,80),-rnd(20,90),rnd(0.5,1),rnd(2,4));}}
+// ---------- Skywarden knockdown ----------
+function skyHitCheck14(T){if(T.tumb)return;if(T.skyD===undefined){T.skyD=T.dmg;return;}const dd=T.dmg-T.skyD;T.skyD=T.dmg;if(dd<=0)return;T.skyAcc=(T.skyAcc||0)+dd;
+ if(T.skyAcc>=22){T.skyAcc=0;T.held=0;const dir=Math.random()<0.5?1:-1;tumbleT(T,dir*rnd(80,160),rnd(60,140),dir*rnd(3,6));UI.evt&&UI.evt('SKYWIND DOWN','knocked out of the sky');}}
+// ---------- Wardweaver: sustained fire wears the ward down ----------
+function wardTickH(T){if(T.wD===undefined){T.wD=T.dmg;return;}const dd=T.dmg-T.wD;T.wD=T.dmg;if(dd<=0)return;
+ // body damage means rounds got through or splashed: chip the ward too
+ let n=0;const step=Math.min(60,dd*3);for(let k=0;k<T.mat.length&&n<step;k++){const i=(Math.random()*T.mat.length)|0;if(T.mat[i]===M.WARD){T.mat[i]=M.AIR;T.base[i]=0;T.px[i]=0;dirty(T,i%T.w,(i/T.w)|0);n++;}}
+ T.wardQuiet=0;const left=hCount14(T,(T,i)=>T.mat[i]===M.WARD);if(left<T.ward0*0.25&&!T.wardDown){T.wardDown=1;UI.evt&&UI.evt('WARD BROKEN',T.name);}}
+var _heroTick14i=heroTick14;heroTick14=function(dt){_heroTick14i(dt);
+ for(const T of targets.slice()){try{if(T.key==='wildhide')wildTickH(T,dt);else if(T.key==='skywarden')skyHitCheck14(T);else if(T.key==='wardweaver'&&T.h14)wardTickH(T);}catch(e){console.error(e);}}};
+
 
 </script></body></html>
