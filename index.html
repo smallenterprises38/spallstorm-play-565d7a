@@ -5710,5 +5710,9 @@ explode=wrapShot15h(explode);
 var _removeCell15h2=removeCell;removeCell=function(T,i,noNb){const pre=PEND15H.get(T);const n0=pre?pre.length:0;const r=_removeCell15h2(T,i,noNb);const L=PEND15H.get(T);if(!SHOT15H&&L&&L.length>n0)schedule15h();return r;};
 
 
+// ================= v15.2: no health bar on the Revenant RX-9 healing robot (it still self-repairs exactly as before) =================
+healDraw=function(){const D=HEAL.drops;if(!D.length)return;ctx.fillStyle='#9ea2a5';for(const d of D){const e=d.t*d.t;const x=lerp(d.x0,d.T.x+d.x,e),y=lerp(d.y0,d.T.y+d.y,e);ctx.fillRect(x-1,y-1,2,2);}ctx.fillStyle='#6a6c6e';for(const d of D){const e=Math.max(0,d.t-0.15);const x=lerp(d.x0,d.T.x+d.x,e*e),y=lerp(d.y0,d.T.y+d.y,e*e);ctx.fillRect(x-0.5,y-0.5,1,1);}
+ for(const T of targets){if(T.key==='revenant')continue;if(!T.h0||T.hDead||!T.hN0)continue;const f=1-T.hMiss/(T.hN0*0.33);if(f>0.985)continue;const bx=T.x+T.w*0.25,by=T.y-10,bw=T.w*0.5;ctx.fillStyle='rgba(20,20,22,0.75)';ctx.fillRect(bx-1,by-1,bw+2,5);ctx.fillStyle='#b08850';ctx.fillRect(bx,by,bw*clamp(f,0,1),3);}};
+
 
 </script></body></html>
